@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoreX | Contratar {{ servicio.nombre }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen" style="font-family: Inter, system-ui, sans-serif">
+<main class="max-w-5xl mx-auto px-6 py-16">
+    <a href="/" class="text-sm text-slate-400 hover:text-white">← CoreX</a>
+    <h1 class="text-4xl font-black mt-6">Contratá {{ servicio.nombre }}</h1>
+    {% if servicio.descripcion %}<p class="text-slate-400 mt-3 max-w-2xl">{{ servicio.descripcion }}</p>{% endif %}
+    <div class="grid md:grid-cols-3 gap-6 mt-10">
+        {% for p in planes %}
+        <div class="rounded-2xl border border-white/10 bg-white/5 p-6 flex flex-col">
+            <h2 class="text-xl font-bold">{{ p.nombre }}</h2>
+            {% if p.descripcion %}<p class="text-sm text-slate-400 mt-2">{{ p.descripcion }}</p>{% endif %}
+            <p class="text-3xl font-black mt-4">$ {{ p.precio_mensual|floatformat:"0g" }}<span class="text-sm font-normal text-slate-400"> / mes</span></p>
+            <a href="{% url 'registro_plan' p.id frecuencia %}" class="mt-6 block text-center rounded-xl bg-indigo-600 hover:bg-indigo-500 py-3 font-bold">Elegir {{ p.nombre }}</a>
+        </div>
+        {% empty %}<p class="text-slate-400">No hay planes disponibles por el momento.</p>{% endfor %}
+    </div>
+</main>
+</body>
+</html>

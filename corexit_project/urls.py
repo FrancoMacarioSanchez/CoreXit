@@ -3,6 +3,8 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from dashboard import views as dashboard_views
+
 admin.site.site_header = 'CoreX · Administración'
 admin.site.site_title = 'CoreX Admin'
 
@@ -28,6 +30,9 @@ urlpatterns = [
     path('dashboard/login/', RedirectView.as_view(pattern_name='login', permanent=False)),
     path('dashboard/terminos-condiciones/', RedirectView.as_view(pattern_name='terminos_condiciones', permanent=False)),
     path('registro/<int:plan_id>/<str:frecuencia>/', RedirectView.as_view(pattern_name='registro_plan', permanent=False)),
+
+    # Entrada para contratar desde cada SaaS: /contratar/entrenar/?plan=Pro
+    path('contratar/<slug:servicio_slug>/', dashboard_views.contratar_servicio_view, name='contratar_servicio'),
 
     path('', include('landing.urls')),
 ]

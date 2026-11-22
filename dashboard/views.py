@@ -104,5 +104,40 @@ def registro_plan_view(request, plan_id, frecuencia):
     })
 
 
+def contratar_servicio_view(request, servicio_slug):
+    """
+    Entrada fija para que cada SaaS mande a contratar al Hub (y así se factura):
+        /contratar/<servicio>/?plan=<nombre o id>&frecuencia=mensual|anual
+    Resuelve el plan por nombre (sin distinguir mayúsculas) y sigue al registro + checkout.
+    """
+    from django.db.models import Q
+    from django.urls import NoReverseMatch, reverse
+
+    from .models import Servicio
+
+    servicio = get_object_or_404(Servicio, Q(slug=servicio_slug) | Q(nombre__iexact=servicio_slug), activo=True)
+    planes = servicio.planes.filter(activo=True)
+    frecuencia = request.GET.get('frecuencia') if request.GET.get('frecuencia') in ('mensual', 'anual') else 'mensual'
+    pedido = (request.GET.get('plan') or '').strip()
+    plan = None
+    if pedido:
+        plan = planes.filter(nombre__iexact=pedido).first()
+        if not plan and pedido.isdigit():
+            plan = planes.filter(pk=int(pedido)).first()
+    if not plan and planes.count() == 1:
+        plan = planes.first()
+    if plan:
+        return redirect('registro_plan', plan_id=plan.id, frecuencia=frecuencia)
+    # Sin plan elegido: la página del producto en la landing o el listado de planes del portal
+    try:
+        return redirect(reverse(servicio.slug))
+    except NoReverseMatch:
+        pass
+    if request.user.is_authenticated:
+        return redirect('portal:contratar')
+    return render(request, 'contratar_servicio.html', {'servicio': servicio, 'planes': planes,
+                                                       'frecuencia': frecuencia})
+
+
 def terminos_condiciones_view(request):
     return render(request, 'registration/tyc.html')
