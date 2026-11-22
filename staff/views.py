@@ -8,10 +8,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from dashboard.forms import FacturaForm, MensajeForm, NotasInternasForm, TareaForm, TicketStaffForm
-from dashboard.models import ClienteProfile, Contratacion, FacturaCliente, Tenant, Ticket, TicketMensaje
+from dashboard.forms import (FacturaEditForm, GenerarBorradoresForm, ItemFormSet, MensajeForm,
+                             NotasInternasForm, TareaForm, TicketStaffForm)
+from dashboard.models import ClienteProfile, Contratacion, FacturaCliente, ItemFactura, Tenant, Ticket, TicketMensaje
 from dashboard.permisos import staff_required
 from dashboard.servicios import aprovisionamiento, finanzas, metricas
+from dashboard.servicios import facturacion as fact
 
 
 def _ctx(seccion, **extra):
@@ -123,18 +125,31 @@ def cliente_detalle(request, cliente_id):
     ))
 
 
+def _volver(request, default):
+    volver = request.POST.get('volver', '')
+    if volver and url_has_allowed_host_and_scheme(volver, {request.get_host()}):
+        return redirect(volver)
+    return redirect(default)
+
+
 @staff_required
 def facturacion(request):
-    form = FacturaForm(request.POST or None, request.FILES or None,
-                       initial={'cliente': request.GET.get('cliente'), 'fecha_emision': timezone.localdate()})
+    hoy = timezone.localdate()
+    mes_actual = fact.primer_dia(hoy)
+    gen_form = GenerarBorradoresForm(request.POST if request.POST.get('accion') == 'generar' else None,
+                                     initial={'mes': mes_actual.strftime('%Y-%m')})
     if request.method == 'POST':
         accion = request.POST.get('accion')
-        if accion == 'crear':
-            if form.is_valid():
-                f = form.save()
-                messages.success(request, f'Factura {f.numero_comprobante} publicada en el portal de {f.cliente.nombre_visible}.')
-                return redirect('staff:facturacion')
-        elif accion in ('pagada', 'anular'):
+        if accion == 'generar' and gen_form.is_valid():
+            mes = fact.parsear_mes(gen_form.cleaned_data['mes'])
+            creadas = fact.generar_borradores(mes, usuario=request.user,
+                                              dias_vencimiento=gen_form.cleaned_data['dias_vencimiento'])
+            if creadas:
+                messages.success(request, f'{len(creadas)} borradores de {fact.nombre_mes(mes)} creados. Revisalos y emitilos.')
+            else:
+                messages.info(request, f'No hay nada nuevo para facturar en {fact.nombre_mes(mes)}.')
+            return redirect(f"{request.path}?estado=borrador")
+        if accion in ('pagada', 'anular', 'emitir'):
             f = get_object_or_404(FacturaCliente, pk=request.POST.get('factura_id'))
             if accion == 'pagada':
                 f.estado = 'pagado'
@@ -142,27 +157,161 @@ def facturacion(request):
                 f.metodo_pago = request.POST.get('metodo_pago') or f.metodo_pago or 'transferencia'
                 f.save()
                 messages.success(request, f'Factura {f.numero_comprobante} marcada como pagada.')
+            elif accion == 'emitir':
+                _emitir(request, f)
             else:
                 f.estado = 'anulado'
-                f.save(update_fields=['estado'])
-                messages.info(request, f'Factura {f.numero_comprobante} anulada.')
-            volver = request.POST.get('volver', '')
-            if volver and url_has_allowed_host_and_scheme(volver, {request.get_host()}):
-                return redirect(volver)
-            return redirect('staff:facturacion')
+                f.save(update_fields=['estado', 'actualizada'])
+                messages.info(request, f'Factura {f.numero_comprobante or f.pk} anulada.')
+            return _volver(request, 'staff:facturacion')
 
     filtro = request.GET.get('estado', '')
-    qs = FacturaCliente.objects.select_related('cliente', 'contratacion__plan__servicio')
-    hoy = timezone.localdate()
-    if filtro == 'pendiente':
+    qs = FacturaCliente.objects.select_related('cliente', 'contratacion__plan__servicio').prefetch_related('items')
+    if filtro == 'borrador':
+        qs = qs.filter(estado='borrador')
+    elif filtro == 'pendiente':
         qs = qs.filter(estado__in=['pendiente', 'vencido'])
     elif filtro == 'vencido':
         qs = qs.filter(estado__in=['pendiente', 'vencido'], fecha_vencimiento__lt=hoy)
     elif filtro == 'pagado':
         qs = qs.filter(estado='pagado')
+    elif filtro == 'anulado':
+        qs = qs.filter(estado='anulado')
+    q = request.GET.get('q', '').strip()
+    if q:
+        qs = qs.filter(Q(numero_comprobante__icontains=q) | Q(cliente__nombre__icontains=q) |
+                       Q(cliente__empresa__icontains=q) | Q(periodo_facturado__icontains=q))
+    ia_mes = fact.consumo_por_tenant(fact.mes_anterior(mes_actual))['totales']
     return render(request, 'staff/facturacion.html', _ctx(
-        'facturacion', form=form, facturas=qs[:300], filtro=filtro,
+        'facturacion', facturas=qs[:300], filtro=filtro, q=q, gen_form=gen_form,
         cobranza=finanzas.resumen_cobranza(), metodos=FacturaCliente.METODO_PAGO_CHOICES,
+        borradores_count=FacturaCliente.objects.filter(estado='borrador').count(),
+        ia_mes=ia_mes, ia_mes_nombre=fact.nombre_mes(fact.mes_anterior(mes_actual)),
+        preview=fact.previsualizar_borradores(mes_actual) if request.GET.get('previsualizar') else None,
+    ))
+
+
+def _emitir(request, f):
+    """Borrador → pendiente (visible en el portal). Exige número de comprobante y monto."""
+    f.recalcular()
+    faltan = []
+    if not f.numero_comprobante:
+        faltan.append('el número de comprobante')
+    if not f.monto or f.monto <= 0:
+        faltan.append('un monto mayor a cero')
+    if faltan:
+        messages.error(request, f'Para emitir falta {" y ".join(faltan)}.')
+        return False
+    f.estado = 'pendiente'
+    f.save(update_fields=['estado', 'actualizada'])
+    messages.success(request, f'Factura {f.numero_comprobante} emitida: ya la ve {f.cliente.nombre_visible} en su portal.')
+    return True
+
+
+@staff_required
+def factura_editar(request, factura_id=None):
+    """Crear o editar una factura con sus líneas, viendo el consumo de tokens del período."""
+    f = get_object_or_404(FacturaCliente.objects.select_related('cliente', 'contratacion__plan__servicio'),
+                          pk=factura_id) if factura_id else None
+    nueva = f is None
+    if nueva:
+        hoy = timezone.localdate()
+        f = FacturaCliente(estado='borrador', fecha_emision=hoy, fecha_vencimiento=hoy + timedelta(days=10),
+                           periodo_facturado=fact.nombre_mes(hoy), monto=0, creada_por=request.user)
+        cli = request.GET.get('cliente')
+        if cli:
+            f.cliente = get_object_or_404(ClienteProfile, pk=cli)
+        con = request.GET.get('contratacion')
+        if con:
+            f.contratacion = get_object_or_404(Contratacion, pk=con)
+            f.cliente = f.contratacion.cliente
+    solo_lectura = not nueva and not f.editable
+
+    if request.method == 'POST' and not solo_lectura:
+        accion = request.POST.get('accion', 'guardar')
+        if accion == 'eliminar' and not nueva and f.es_borrador:
+            f.delete()
+            messages.info(request, 'Borrador eliminado.')
+            return redirect('staff:facturacion')
+        form = FacturaEditForm(request.POST, request.FILES, instance=f)
+        formset = ItemFormSet(request.POST, instance=f, prefix='items')
+        if form.is_valid() and formset.is_valid():
+            f = form.save(commit=False)
+            if nueva:
+                f.creada_por = request.user
+            f.save()
+            formset.save()
+            if accion == 'agregar_consumo':
+                t = f.tenant
+                if not t:
+                    messages.error(request, 'La factura no tiene una contratación con tenant: no hay consumo para traer.')
+                elif not (f.consumo_desde and f.consumo_hasta):
+                    messages.error(request, 'Completá el período de consumo (desde / hasta).')
+                elif fact.item_consumo_ia(f, t, f.consumo_desde, f.consumo_hasta):
+                    messages.success(request, 'Línea de consumo de IA actualizada con los tokens del período.')
+                else:
+                    messages.warning(request, 'No hubo consumo de IA en ese período.')
+            elif accion == 'agregar_abono' and f.contratacion:
+                fact.item_abono(f, f.contratacion, fact.primer_dia(f.fecha_emision), orden=0)
+            f.recalcular()
+            if accion == 'emitir':
+                if _emitir(request, f):
+                    return redirect('staff:facturacion')
+            elif accion not in ('agregar_consumo',):
+                messages.success(request, 'Factura guardada.' if not f.es_borrador else 'Borrador guardado.')
+            return redirect('staff:factura_editar', factura_id=f.pk)
+        messages.error(request, 'Revisá los datos marcados.')
+    else:
+        form = FacturaEditForm(instance=f)
+        formset = ItemFormSet(instance=f if not nueva else FacturaCliente(), prefix='items')
+
+    consumo = None
+    t = f.tenant if f.contratacion_id else None
+    if t:
+        if f.consumo_desde and f.consumo_hasta:
+            desde, hasta = f.consumo_desde, f.consumo_hasta
+        else:
+            desde, hasta = fact.rango_mes(fact.mes_anterior(fact.primer_dia(f.fecha_emision)))
+        consumo = {'tenant': t, 'desde': desde, 'hasta': hasta, **fact.consumo_ia(t, desde, hasta)}
+    items = list(f.items.all()) if f.pk else []
+    costo = sum((i.costo or 0 for i in items), 0)
+    return render(request, 'staff/factura_editar.html', _ctx(
+        'facturacion', f=f, nueva=nueva, form=form, formset=formset, consumo=consumo, solo_lectura=solo_lectura,
+        items=items, costo_total=costo, margen=(f.monto or 0) - costo,
+        tipos_item=ItemFactura.TIPOS,
+    ))
+
+
+@staff_required
+def consumo_ia(request):
+    """Tokens de IA consumidos por cada tenant en el mes: lo que se factura, lo que cuesta y si ya se facturó."""
+    mes = fact.parsear_mes(request.GET.get('mes'), default=fact.mes_anterior(fact.primer_dia()))
+    if request.method == 'POST' and request.POST.get('accion') == 'facturar':
+        t = get_object_or_404(Tenant.objects.select_related('contratacion', 'cliente', 'servicio'),
+                              pk=request.POST.get('tenant_id'))
+        if not t.cliente:
+            messages.error(request, 'El tenant no está vinculado a un cliente del Hub.')
+            return redirect(f"{request.path}?mes={mes:%Y-%m}")
+        desde, hasta = fact.rango_mes(mes)
+        # Si ya hay un borrador abierto para esa contratación, la línea se suma ahí
+        f = (FacturaCliente.objects.filter(estado='borrador', cliente=t.cliente, contratacion=t.contratacion)
+             .order_by('-id').first())
+        if f is None:
+            hoy = timezone.localdate()
+            f = FacturaCliente.objects.create(
+                cliente=t.cliente, contratacion=t.contratacion, estado='borrador', creada_por=request.user,
+                tipo_comprobante=fact._tipo_habitual(t.cliente), periodo_facturado=f'Consumo {fact.nombre_mes(mes)}',
+                fecha_emision=hoy, fecha_vencimiento=hoy + timedelta(days=10), monto=0)
+        f.consumo_desde, f.consumo_hasta = desde, hasta
+        f.save(update_fields=['consumo_desde', 'consumo_hasta', 'actualizada'])
+        fact.item_consumo_ia(f, t, desde, hasta)
+        f.recalcular()
+        messages.success(request, f'Consumo de {t.nombre} agregado al borrador.')
+        return redirect('staff:factura_editar', factura_id=f.pk)
+    datos = fact.consumo_por_tenant(mes)
+    return render(request, 'staff/consumo_ia.html', _ctx(
+        'consumo_ia', datos=datos, t=datos['totales'], mes=mes, meses=fact.ultimos_meses(12),
+        chart=fact.serie_consumo(6), mes_nombre=fact.nombre_mes(mes),
     ))
 
 

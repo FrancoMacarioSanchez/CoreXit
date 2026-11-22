@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
-    ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, LimitePlan, Membresia, MetricaServicio,
+    ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, ItemFactura, LimitePlan, Membresia, MetricaServicio,
     MetricaTenant, PlanServicio, Servicio, Tenant, Ticket, TicketMensaje,
 )
 
@@ -82,8 +82,15 @@ class ContratacionAdmin(admin.ModelAdmin):
     autocomplete_fields = ('cliente',)
 
 
+class ItemFacturaInline(admin.TabularInline):
+    model = ItemFactura
+    extra = 0
+    fields = ('orden', 'tipo', 'descripcion', 'cantidad', 'unidad', 'precio_unitario', 'costo')
+
+
 @admin.register(FacturaCliente)
 class FacturaAdmin(admin.ModelAdmin):
+    inlines = [ItemFacturaInline]
     list_display = ('numero_comprobante', 'tipo_comprobante', 'cliente', 'periodo_facturado', 'monto', 'estado', 'fecha_vencimiento')
     list_filter = ('estado', 'tipo_comprobante')
     search_fields = ('numero_comprobante', 'cliente__nombre', 'cliente__empresa')

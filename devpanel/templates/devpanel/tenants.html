@@ -1,0 +1,82 @@
+{% extends "devpanel/base.html" %}
+{% load corex %}
+{% block title %}Tenants y bases | Dev Console{% endblock %}
+{% block header_title %}Tenants y bases de datos{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-2 lg:grid-cols-6 gap-5">
+    {% include "partials/kpi.html" with titulo="Tenants" valor=kpis.total pie="sin contar bajas" %}
+    {% include "partials/kpi.html" with titulo="Activos" valor=kpis.activos color="!text-emerald-500" %}
+    {% include "partials/kpi.html" with titulo="Suspendidos" valor=kpis.suspendidos color="!text-amber-500" %}
+    <a href="?problema=error">{% include "partials/kpi.html" with titulo="Con error" valor=kpis.error color="!text-red-500" pie="ver" %}</a>
+    <a href="?problema=sin_sync">{% include "partials/kpi.html" with titulo="Sin sync 24 h" valor=kpis.sin_sync pie="activos sin métricas" %}</a>
+    {% with v=kpis.db_mb|floatformat:0|add:" MB" %}{% include "partials/kpi.html" with titulo="Espacio en bases" valor=v pie="según los SaaS que lo informan" %}{% endwith %}
+</div>
+
+<div class="card overflow-hidden">
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <form method="get" class="flex flex-wrap gap-2 items-center">
+            <select name="servicio" class="input !w-auto"><option value="">Todos los SaaS</option>{% for s in servicios %}<option value="{{ s.id }}" {% if servicio_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}</select>
+            <select name="estado" class="input !w-auto"><option value="">Todos (sin bajas)</option>{% for v, l in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+            <select name="problema" class="input !w-auto"><option value="">Sin filtro de problemas</option>
+                <option value="error" {% if problema == 'error' %}selected{% endif %}>Con error</option>
+                <option value="sin_sync" {% if problema == 'sin_sync' %}selected{% endif %}>Sin sync en 24 h</option>
+                <option value="sin_cliente" {% if problema == 'sin_cliente' %}selected{% endif %}>Sin cliente vinculado</option></select>
+            <input type="search" name="q" value="{{ q }}" class="input !w-56" placeholder="Nombre, schema, dominio, cliente">
+            <button class="btn btn-ghost">Filtrar</button>
+        </form>
+        <div class="flex gap-2">
+            <form method="post">{% csrf_token %}<button name="accion" value="importar_todos" class="btn btn-ghost">Importar de todos los SaaS</button></form>
+            <a href="{% url 'devpanel:conciliar' %}" class="btn btn-ghost">Conciliar</a>
+            <a href="{% url 'devpanel:tenant_nuevo' %}" class="btn btn-primary">+ Nuevo tenant</a>
+        </div>
+    </div>
+
+    <form method="post" id="formMasivo">{% csrf_token %}
+    <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+    <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-sm">
+        <span class="muted"><span id="nSel">0</span> seleccionados</span>
+        <select name="accion" class="input !w-auto">{% for v, l in acciones.items %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+        <input name="motivo" class="input !w-64" placeholder="Motivo (para suspender / baja)">
+        <button class="btn btn-primary btn-sm" onclick="return confirmarMasivo()">Aplicar</button>
+    </div>
+    <div class="overflow-x-auto">
+    <table class="tbl">
+        <thead><tr><th><input type="checkbox" id="selTodos"></th><th>Tenant</th><th>SaaS</th><th>Schema / dominio</th><th>Estado</th><th>Plan</th><th class="text-right">Base</th><th>Último sync</th><th></th></tr></thead>
+        <tbody>
+        {% for f in filas %}{% with t=f.t %}
+            <tr>
+                <td><input type="checkbox" name="ids" value="{{ t.id }}" class="sel"></td>
+                <td><a href="{% url 'devpanel:tenant' t.id %}" class="link font-semibold">{{ t.nombre }}</a>
+                    <span class="block text-xs muted">{% if t.cliente %}{{ t.cliente.nombre_visible }}{% else %}<span class="text-amber-600">sin cliente</span>{% endif %}</span></td>
+                <td><span class="inline-flex items-center gap-1.5 text-sm"><span class="w-2 h-2 rounded-full" style="background:{{ t.servicio.color }}"></span>{{ t.servicio.nombre }}</span></td>
+                <td class="text-xs"><code>{{ t.schema_name }}</code>{% if t.dominio %}<a href="{{ t.url }}" target="_blank" class="block link">{{ t.dominio }}</a>{% endif %}</td>
+                <td>{% estado t.estado %}{% if t.ultimo_error %}<span class="block text-[11px] text-red-500 max-w-[220px] truncate" title="{{ t.ultimo_error }}">{{ t.ultimo_error }}</span>{% endif %}</td>
+                <td class="text-xs">{{ t.contratacion.plan.nombre|default:"—" }}</td>
+                <td class="text-right text-xs">{% if f.db_mb is not None %}{{ f.db_mb|num }} MB{% else %}—{% endif %}</td>
+                <td class="text-xs {% if f.atrasado %}text-amber-600{% endif %}">{{ t.ultimo_sync|date:"d/m H:i"|default:"nunca" }}{% if f.ultima_metrica %}<span class="block muted">métricas al {{ f.ultima_metrica|date:"d/m" }}</span>{% endif %}</td>
+                <td class="text-right"><a href="{% url 'devpanel:tenant' t.id %}" class="btn btn-ghost btn-sm">Abrir</a></td>
+            </tr>
+        {% endwith %}{% empty %}<tr><td colspan="9" class="text-center muted py-10">No hay tenants con ese filtro.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const sels = () => document.querySelectorAll('.sel');
+    const contar = () => document.getElementById('nSel').textContent = [...sels()].filter(c => c.checked).length;
+    document.getElementById('selTodos').addEventListener('change', e => { sels().forEach(c => c.checked = e.target.checked); contar(); });
+    sels().forEach(c => c.addEventListener('change', contar));
+    function confirmarMasivo() {
+        const n = [...sels()].filter(c => c.checked).length;
+        const accion = document.querySelector('#formMasivo [name=accion]');
+        if (!n) { alert('Elegí al menos un tenant.'); return false; }
+        if (['suspender', 'baja'].includes(accion.value)) return confirm(`¿${accion.selectedOptions[0].text} ${n} tenant(s)? Los usuarios pierden el acceso.`);
+        return true;
+    }
+</script>
+{% endblock %}

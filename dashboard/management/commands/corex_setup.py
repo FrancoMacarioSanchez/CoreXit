@@ -3,6 +3,7 @@ Deja un SaaS listo en el Hub: servicio, métricas que reporta y conexión API.
 
     python manage.py corex_setup facturar  --api-url https://facturar.corexit.tech/corex/v1/  --api-token <token>
     python manage.py corex_setup gestionar --api-url https://gestionar.corexit.tech/corex/v1/ --api-token <token>
+    python manage.py corex_setup entrenar  --api-url https://entrenar.corexit.tech/corex/v1/  --api-token <token>
     python manage.py corex_setup --todos            # solo servicios + métricas, sin API
 
 Es idempotente. Los planes (y sus límites) se cargan en el admin: el NOMBRE de cada plan
@@ -48,6 +49,31 @@ CATALOGO = {
             ('clientes', 'Clientes', '', 'nivel', True, False),
         ],
     },
+    'entrenar': {
+        # Schema = subdominio del gimnasio (irongym.entrenar.corexit.tech -> schema irongym)
+        'nombre': 'EntrenAR', 'prefijo': 'ent', 'color': '#f97316', 'prefijo_en_schema': False,
+        'dominio_base': 'entrenar.corexit.tech',
+        'descripcion': 'Gestión de gimnasios: socios, cobros, CRM, rutinas y app para alumnos con IA de nutrición.',
+        'metricas': [
+            ('socios_activos', 'Socios activos', '', 'nivel', True, True),
+            ('socios_total', 'Socios registrados', '', 'nivel', True, False),
+            ('usuarios_staff', 'Usuarios del staff', '', 'nivel', True, False),
+            ('app_usuarios', 'Alumnos con la app', '', 'nivel', True, False),
+            ('ingresos', 'Ingresos al gimnasio', '', 'contador', True, True),
+            ('cobros_cantidad', 'Cobros', '', 'contador', True, False),
+            ('cobros_monto', 'Monto cobrado', '$', 'contador', True, True),
+            ('membresias_vendidas', 'Membresías vendidas', '', 'contador', True, False),
+            ('entrenamientos', 'Entrenamientos registrados', '', 'contador', True, False),
+            ('leads_nuevos', 'Leads nuevos', '', 'contador', True, False),
+            ('ia_analisis', 'Análisis de comidas con IA', '', 'contador', True, True),
+            ('ia_tokens', 'Tokens de IA', 'tokens', 'contador', True, True),
+            ('ia_tokens_entrada', 'Tokens de IA (entrada)', 'tokens', 'contador', False, False),
+            ('ia_tokens_salida', 'Tokens de IA (salida)', 'tokens', 'contador', False, False),
+            ('ia_importe', 'Consumo de IA a facturar', '$', 'contador', True, True),
+            ('ia_costo_google', 'Costo de Google (estimado)', '$', 'contador', False, False),
+            ('db_mb', 'Tamaño de la base', 'MB', 'nivel', False, True),
+        ],
+    },
 }
 
 
@@ -87,6 +113,8 @@ class Command(BaseCommand):
             s.api_token = o['api_token']
         if o.get('dominio_base'):
             s.dominio_base = o['dominio_base']
+        elif not s.dominio_base and cfg.get('dominio_base'):
+            s.dominio_base = cfg['dominio_base']
         s.save()
         for orden, (clave, nombre, unidad, tipo, visible, destacada) in enumerate(cfg['metricas']):
             MetricaServicio.objects.update_or_create(servicio=s, clave=clave, defaults={

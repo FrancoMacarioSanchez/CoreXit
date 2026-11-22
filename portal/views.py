@@ -22,13 +22,18 @@ def _perfil(request):
     return perfil
 
 
+def _facturas(perfil):
+    """Facturas que ve el cliente: los borradores son internos de CoreX."""
+    return perfil.facturas.exclude(estado='borrador')
+
+
 def _ctx(request, seccion, **extra):
     perfil = _perfil(request)
     return {
         'perfil': perfil,
         'seccion': seccion,
         'tickets_abiertos_count': perfil.tickets.filter(tipo='soporte', estado__in=['abierto', 'en_proceso']).count(),
-        'facturas_pendientes_count': perfil.facturas.filter(estado__in=['pendiente', 'vencido']).count(),
+        'facturas_pendientes_count': _facturas(perfil).filter(estado__in=['pendiente', 'vencido']).count(),
         **extra,
     }
 
@@ -51,7 +56,7 @@ def inicio(request):
 
     activas = [c for c in contrataciones if c.estado == 'activo']
     proximo = min(activas, key=lambda c: c.fecha_vencimiento) if activas else None
-    cobranza = finanzas.resumen_cobranza(perfil.facturas.all())
+    cobranza = finanzas.resumen_cobranza(_facturas(perfil).all())
     return render(request, 'portal/inicio.html', _ctx(
         request, 'inicio',
         tarjetas=tarjetas,
@@ -63,8 +68,8 @@ def inicio(request):
             'vencido_count': cobranza['vencido_count'],
             'gasto_mensual': sum((c.valor_mensual for c in activas), 0),
         },
-        chart_pagos=finanzas.serie_facturacion(perfil.facturas.all(), meses=12),
-        ultimas_facturas=perfil.facturas.all()[:4],
+        chart_pagos=finanzas.serie_facturacion(_facturas(perfil).all(), meses=12),
+        ultimas_facturas=_facturas(perfil).all()[:4],
         pendientes_pago=[c for c in contrataciones if c.estado == 'pendiente'],
     ))
 
@@ -101,7 +106,7 @@ def servicio_detalle(request, contratacion_id):
     return render(request, 'portal/servicio_detalle.html', _ctx(
         request, 'servicios', c=c, tenant=t, consumo=consumo, dias=dias, dias_opciones=DIAS_OPCIONES,
         chart={'labels': labels, 'graficos': graficos}, ultimo=ultimo,
-        facturas=c.facturas.all()[:12],
+        facturas=c.facturas.exclude(estado='borrador')[:12],
         tickets=c.tickets.filter(tipo='soporte')[:5],
         planes_superiores=PlanServicio.objects.filter(servicio=c.plan.servicio, activo=True,
                                                       precio_mensual__gt=c.plan.precio_mensual) if c.plan else [],
@@ -151,7 +156,7 @@ def cancelar_solicitud(request, contratacion_id):
 @cliente_required
 def facturas(request):
     perfil = _perfil(request)
-    qs = perfil.facturas.select_related('contratacion__plan__servicio')
+    qs = _facturas(perfil).select_related('contratacion__plan__servicio').prefetch_related('items')
     filtro = request.GET.get('estado', '')
     if filtro == 'pendiente':
         qs = qs.filter(estado__in=['pendiente', 'vencido'])
@@ -159,14 +164,14 @@ def facturas(request):
         qs = qs.filter(estado='pagado')
     return render(request, 'portal/facturas.html', _ctx(
         request, 'facturas', facturas=qs, filtro=filtro,
-        cobranza=finanzas.resumen_cobranza(perfil.facturas.all()),
-        chart_pagos=finanzas.serie_facturacion(perfil.facturas.all(), meses=12),
+        cobranza=finanzas.resumen_cobranza(_facturas(perfil).all()),
+        chart_pagos=finanzas.serie_facturacion(_facturas(perfil).all(), meses=12),
     ))
 
 
 @cliente_required
 def factura_pdf(request, factura_id):
-    f = get_object_or_404(FacturaCliente, pk=factura_id, cliente__user=request.user)
+    f = get_object_or_404(FacturaCliente.objects.exclude(estado='borrador'), pk=factura_id, cliente__user=request.user)
     if not f.archivo_pdf:
         raise Http404
     return FileResponse(f.archivo_pdf.open('rb'), as_attachment=False,

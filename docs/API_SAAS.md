@@ -125,6 +125,23 @@ Claves sugeridas:
 - **Turnos**: `turnos_reservados`, `turnos_cancelados`, `recordatorios_enviados`; `profesionales`, `clientes`.
 - **FacturAR**: `comprobantes_emitidos`, `monto_facturado`, `notas_credito`, `comprobantes_rechazados`, `consultas_aidy` (contadores); `facturado_12m`, `tope_monotributo_pct` (%), `clientes`, `puntos_venta`, `usuarios`, `arca_delegacion_activa` (niveles). Se cargan con `python manage.py corex_setup facturar`.
 - **StockeAR**: `pedidos`, `visitas_catalogo`; `productos_catalogo`, `compradores`.
+- **EntrenAR**: `ingresos`, `cobros_cantidad`, `cobros_monto`, `membresias_vendidas`, `entrenamientos`, `leads_nuevos` (contadores);
+  `socios_activos`, `socios_total`, `usuarios_staff`, `app_usuarios`, `db_mb` (niveles). Se cargan con `python manage.py corex_setup entrenar`.
+
+### Métricas de consumo facturable (tokens de IA)
+
+Cualquier SaaS que cobre consumo de IA manda estas claves **por día** (contadores):
+
+| Clave | Qué es |
+|---|---|
+| `ia_analisis` | cantidad de pedidos a la IA |
+| `ia_tokens` (+ `ia_tokens_entrada`, `ia_tokens_salida`) | tokens consumidos |
+| `ia_importe` | lo que CoreX le factura al cliente por esos tokens (ARS, ya con el precio del cliente) |
+| `ia_costo_google` | lo que le cuesta a CoreX (estimado, ARS). Solo lo ve el staff |
+
+El Hub las suma por período en **Staff → Consumo de IA** y en el editor de facturas, y las convierte en la línea
+«Consumo de IA» de los borradores mensuales (**Staff → Facturación → Facturación del mes**: abono del mes + IA del mes
+anterior). Si el SaaS reenvía días ya enviados (p. ej. al cerrar el mes con el precio congelado), el Hub los fusiona.
 
 ---
 
@@ -147,3 +164,6 @@ Cliente contrata ─► Contratación "pendiente" ─► paga (MP) ─► staff 
 Suspender/Baja contratación ─► POST suspender/ ─► el SaaS bloquea (402)
 Reactivar ─► POST reactivar/
 ```
+
+**Gestión global**: Panel dev → **Tenants y bases** (todos los SaaS, filtros, tamaño de la base, acciones masivas) y
+**Conciliar Hub ⇄ SaaS** (compara en vivo `GET tenants/` con el Hub: solo en el SaaS, solo en el Hub, estados distintos).

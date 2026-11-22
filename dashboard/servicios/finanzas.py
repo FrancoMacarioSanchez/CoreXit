@@ -28,7 +28,7 @@ def serie_facturacion(facturas_qs, meses=12):
     """Facturado (emitido, no anulado) vs. cobrado por mes."""
     lista = _ultimos_meses(meses)
     desde = lista[0]
-    base = facturas_qs.exclude(estado='anulado')
+    base = facturas_qs.exclude(estado__in=['anulado', 'borrador'])
 
     facturado = OrderedDict((m, Decimal('0')) for m in lista)
     for fila in (base.filter(fecha_emision__gte=desde).annotate(mes=TruncMonth('fecha_emision'))

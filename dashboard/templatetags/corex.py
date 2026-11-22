@@ -9,7 +9,7 @@ _BADGES = {
     # verde
     'activo': 'badge-ok', 'pagado': 'badge-ok', 'resuelto': 'badge-ok', 'ok': 'badge-ok',
     # ámbar
-    'pendiente': 'badge-warn', 'aprovisionando': 'badge-warn', 'en_proceso': 'badge-info', 'abierto': 'badge-warn',
+    'borrador': 'badge-info', 'pendiente': 'badge-warn', 'aprovisionando': 'badge-warn', 'en_proceso': 'badge-info', 'abierto': 'badge-warn',
     'suspendido': 'badge-warn', 'alta': 'badge-warn', 'alto': 'badge-warn', 'media': 'badge-info',
     # rojo
     'vencido': 'badge-bad', 'error': 'badge-bad', 'urgente': 'badge-bad', 'critico': 'badge-bad', 'anulado': 'badge-mute',
@@ -18,7 +18,7 @@ _BADGES = {
 }
 
 _ETIQUETAS = {
-    'activo': 'Activo', 'pendiente': 'Pendiente', 'aprovisionando': 'Aprovisionando', 'suspendido': 'Suspendido',
+    'activo': 'Activo', 'borrador': 'Borrador', 'pendiente': 'Pendiente', 'aprovisionando': 'Aprovisionando', 'suspendido': 'Suspendido',
     'historico': 'Finalizado', 'error': 'Error', 'baja': 'Baja', 'pagado': 'Pagado', 'vencido': 'Vencido',
     'anulado': 'Anulado', 'abierto': 'Abierto', 'en_proceso': 'En proceso', 'resuelto': 'Resuelto', 'cerrado': 'Cerrado',
     'baja_p': 'Baja', 'media': 'Media', 'alta': 'Alta', 'urgente': 'Urgente',

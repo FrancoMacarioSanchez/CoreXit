@@ -1,0 +1,73 @@
+{% extends "staff/base.html" %}
+{% load corex %}
+{% block title %}Consumo de IA | CoreX Staff{% endblock %}
+{% block header_title %}Consumo de IA por cliente{% endblock %}
+
+{% block content %}
+<form method="get" class="flex flex-wrap items-center gap-2">
+    <label class="label !mb-0">Mes</label>
+    <select name="mes" class="input !w-auto" onchange="this.form.submit()">
+        {% for m in meses %}<option value="{{ m|date:'Y-m' }}" {% if m == mes %}selected{% endif %}>{{ m|date:"F Y"|capfirst }}</option>{% endfor %}
+    </select>
+    <span class="text-xs muted">Tokens que informan los SaaS por día (EntrenAR: análisis de comidas con Gemini). El mes en curso es parcial.</span>
+</form>
+
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-5">
+    {% with v=t.tokens|num %}{% include "partials/kpi.html" with titulo="Tokens" valor=v pie=mes_nombre %}{% endwith %}
+    {% with v=t.analisis|num %}{% include "partials/kpi.html" with titulo="Análisis" valor=v %}{% endwith %}
+    {% with v=t.importe|pesos %}{% include "partials/kpi.html" with titulo="A facturar" valor=v color="!text-indigo-500" %}{% endwith %}
+    {% with v=t.costo|pesos %}{% include "partials/kpi.html" with titulo="Costo Google" valor=v pie="Estimado por el SaaS" color="!text-orange-500" %}{% endwith %}
+    {% with v=t.margen|pesos %}{% if t.sin_facturar %}{% with p=t.sin_facturar|stringformat:"s"|add:" cliente(s) sin facturar" %}{% include "partials/kpi.html" with titulo="Margen" valor=v pie=p color="!text-emerald-500" %}{% endwith %}{% else %}{% include "partials/kpi.html" with titulo="Margen" valor=v pie="Todo facturado" color="!text-emerald-500" %}{% endif %}{% endwith %}
+</div>
+
+<div class="card card-pad">
+    <h3 class="card-title mb-3">Últimos 6 meses</h3>
+    <div class="h-56"><canvas id="chartConsumo"></canvas></div>
+</div>
+
+<div class="card overflow-hidden">
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800"><h3 class="card-title">Por tenant</h3></div>
+    <div class="overflow-x-auto">
+    <table class="tbl">
+        <thead><tr><th>Cliente / tenant</th><th class="text-right">Análisis</th><th class="text-right">Tokens</th><th class="text-right">Precio / 1.000</th><th class="text-right">A facturar</th><th class="text-right">Costo Google</th><th class="text-right">Margen</th><th>Facturado</th><th></th></tr></thead>
+        <tbody>
+        {% for fila in datos.filas %}{% with c=fila.consumo tn=fila.tenant %}
+            <tr>
+                <td><span class="font-semibold">{{ tn.cliente.nombre_visible|default:tn.nombre }}</span>
+                    <span class="block text-xs muted">{{ tn.servicio }} · {% if rol_dev %}<a class="link" href="{% url 'devpanel:tenant' tn.id %}">{{ tn.schema_name }}</a>{% else %}{{ tn.schema_name }}{% endif %}</span></td>
+                <td class="text-right">{{ c.analisis|num }}</td>
+                <td class="text-right">{{ c.tokens|num }}</td>
+                <td class="text-right">{% if c.precio_1k %}{{ c.precio_1k|pesos:2 }}{% else %}—{% endif %}</td>
+                <td class="text-right font-bold">{{ c.importe|pesos:2 }}</td>
+                <td class="text-right">{{ c.costo|pesos:2 }}</td>
+                <td class="text-right {% if c.margen < 0 %}text-red-500{% endif %}">{% if c.margen_pct is not None %}{{ c.margen_pct }} %{% else %}—{% endif %}</td>
+                <td>{% for it in fila.items %}<a class="link text-xs block" href="{% url 'staff:factura_editar' it.factura_id %}">{{ it.factura.numero_comprobante|default:"Borrador" }} · {{ it.subtotal|pesos:2 }}</a>{% empty %}<span class="text-xs muted">No</span>{% endfor %}</td>
+                <td class="text-right">{% if not fila.items and c.importe and tn.cliente_id %}
+                    <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="facturar"><input type="hidden" name="tenant_id" value="{{ tn.id }}">
+                        <button class="btn btn-primary btn-sm">Facturar</button></form>{% endif %}</td>
+            </tr>
+        {% endwith %}{% empty %}<tr><td colspan="9" class="text-center muted py-10">Ningún SaaS informó consumo de IA en {{ mes_nombre }}.</td></tr>{% endfor %}
+        </tbody>
+        {% if datos.filas %}<tfoot><tr><th>Total</th><th class="text-right">{{ t.analisis|num }}</th><th class="text-right">{{ t.tokens|num }}</th><th></th><th class="text-right">{{ t.importe|pesos:2 }}</th><th class="text-right">{{ t.costo|pesos:2 }}</th><th class="text-right">{% if t.margen_pct is not None %}{{ t.margen_pct }} %{% endif %}</th><th class="text-xs">{{ t.facturado|pesos:2 }}</th><th></th></tr></tfoot>{% endif %}
+    </table>
+    </div>
+    <p class="px-5 py-3 text-xs muted">«Facturar» agrega la línea al borrador abierto del cliente (o crea uno). Para hacerlo con todos a la vez usá <a class="link" href="{% url 'staff:facturacion' %}#generar">Facturación del mes</a>.</p>
+</div>
+{{ chart|json_script:"data-consumo" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const cs = leerJSON('data-consumo');
+    new Chart(document.getElementById('chartConsumo'), {
+        type: 'bar',
+        data: { labels: cs.labels, datasets: [
+            { label: 'A facturar', data: cs.importe, backgroundColor: '#6366f1', borderRadius: 6 },
+            { label: 'Costo Google', data: cs.costo, backgroundColor: '#f97316', borderRadius: 6 },
+        ]},
+        options: { maintainAspectRatio: false,
+                   plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ': $ ' + fmtNum(c.raw) } } },
+                   scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } }
+    });
+</script>
+{% endblock %}

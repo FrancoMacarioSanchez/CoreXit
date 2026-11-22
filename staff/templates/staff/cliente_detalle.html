@@ -4,7 +4,7 @@
 {% block breadcrumb %}<a href="{% url 'staff:clientes' %}" class="text-[11px] text-slate-400 hover:text-indigo-500">← Clientes</a>{% endblock %}
 {% block header_title %}{{ cliente.nombre_visible }}{% endblock %}
 {% block header_actions %}
-    <a href="{% url 'staff:facturacion' %}?cliente={{ cliente.id }}#nueva" class="btn btn-ghost btn-sm hidden sm:inline-flex">+ Factura</a>
+    <a href="{% url 'staff:factura_nueva' %}?cliente={{ cliente.id }}" class="btn btn-ghost btn-sm hidden sm:inline-flex">+ Factura</a>
     {% if user.is_superuser %}<a href="{% url 'admin:dashboard_clienteprofile_change' cliente.id %}" target="_blank" class="btn btn-ghost btn-sm hidden sm:inline-flex">Admin ↗</a>{% endif %}
 {% endblock %}
 
@@ -85,13 +85,13 @@
         </div>
 
         <div class="card overflow-hidden">
-            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between"><h3 class="card-title">Facturas</h3><a href="{% url 'staff:facturacion' %}?cliente={{ cliente.id }}#nueva" class="text-xs link">+ Nueva</a></div>
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between"><h3 class="card-title">Facturas</h3><a href="{% url 'staff:factura_nueva' %}?cliente={{ cliente.id }}" class="text-xs link">+ Nueva</a></div>
             <div class="overflow-x-auto"><table class="tbl">
                 <thead><tr><th>Comprobante</th><th>Período</th><th>Vence</th><th>Monto</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 {% for f in facturas %}
                     <tr>
-                        <td class="font-semibold">{{ f.tipo_comprobante }} {{ f.numero_comprobante }}</td>
+                        <td class="font-semibold"><a href="{% url 'staff:factura_editar' f.id %}" class="link">{{ f.tipo_comprobante }} {{ f.numero_comprobante|default:"(borrador)" }}</a></td>
                         <td>{{ f.periodo_facturado }}<span class="block text-xs muted">{{ f.contratacion.servicio|default:"" }}</span></td>
                         <td class="text-xs">{{ f.fecha_vencimiento|date:"d/m/Y" }}</td>
                         <td class="font-bold">{{ f.monto|pesos }}</td>

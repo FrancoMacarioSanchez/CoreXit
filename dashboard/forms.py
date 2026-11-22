@@ -3,7 +3,8 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import ClienteProfile, Contratacion, FacturaCliente, MetricaServicio, Servicio, Tenant, Ticket
+from .models import (ClienteProfile, Contratacion, FacturaCliente, ItemFactura, MetricaServicio, Servicio, Tenant,
+                     Ticket)
 
 INPUT = 'input'
 
@@ -121,7 +122,66 @@ class FacturaForm(EstiloMixin, forms.ModelForm):
         c, cli = datos.get('contratacion'), datos.get('cliente')
         if c and cli and c.cliente_id != cli.pk:
             self.add_error('contratacion', 'La contratación no pertenece a ese cliente.')
+        if not datos.get('numero_comprobante'):
+            self.add_error('numero_comprobante', 'Indicá el número de comprobante.')
         return datos
+
+
+class FacturaEditForm(EstiloMixin, forms.ModelForm):
+    """Encabezado de la factura en el editor (las líneas van en ItemFormSet)."""
+
+    class Meta:
+        model = FacturaCliente
+        fields = ['cliente', 'contratacion', 'tipo_comprobante', 'numero_comprobante', 'cae', 'periodo_facturado',
+                  'fecha_emision', 'fecha_vencimiento', 'consumo_desde', 'consumo_hasta', 'monto', 'link_pago',
+                  'archivo_pdf', 'notas']
+        labels = {'consumo_desde': 'Consumo desde', 'consumo_hasta': 'Consumo hasta', 'monto': 'Monto (si no hay líneas)',
+                  'numero_comprobante': 'N.º de comprobante', 'cae': 'CAE', 'notas': 'Notas internas'}
+        widgets = {
+            'fecha_emision': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'fecha_vencimiento': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'consumo_desde': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'consumo_hasta': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'notas': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['contratacion'].required = False
+        self.fields['contratacion'].queryset = Contratacion.objects.select_related('cliente', 'plan__servicio')
+        self.fields['contratacion'].label_from_instance = (
+            lambda c: f'{c.cliente.nombre_visible} · {c.servicio} · {c.plan.nombre}' if c.plan else str(c))
+        self.fields['monto'].required = False
+        self.fields['archivo_pdf'].widget.attrs['accept'] = '.pdf'
+
+    def clean(self):
+        datos = super().clean()
+        c, cli = datos.get('contratacion'), datos.get('cliente')
+        if c and cli and c.cliente_id != cli.pk:
+            self.add_error('contratacion', 'La contratación no pertenece a ese cliente.')
+        d, h = datos.get('consumo_desde'), datos.get('consumo_hasta')
+        if bool(d) != bool(h):
+            self.add_error('consumo_hasta', 'Completá las dos fechas del período de consumo (o ninguna).')
+        elif d and h and d > h:
+            self.add_error('consumo_hasta', 'La fecha final es anterior a la inicial.')
+        if datos.get('monto') is None:
+            datos['monto'] = self.instance.monto or 0
+        return datos
+
+
+class ItemFacturaForm(EstiloMixin, forms.ModelForm):
+    class Meta:
+        model = ItemFactura
+        fields = ['tipo', 'descripcion', 'cantidad', 'unidad', 'precio_unitario', 'costo', 'orden']
+        widgets = {'orden': forms.HiddenInput()}
+
+
+ItemFormSet = forms.inlineformset_factory(FacturaCliente, ItemFactura, form=ItemFacturaForm, extra=1, can_delete=True)
+
+
+class GenerarBorradoresForm(EstiloMixin, forms.Form):
+    mes = forms.CharField(label='Mes a facturar', widget=forms.TextInput(attrs={'type': 'month'}))
+    dias_vencimiento = forms.IntegerField(label='Vence a los (días)', initial=10, min_value=1, max_value=60)
 
 
 class TicketStaffForm(EstiloMixin, forms.ModelForm):

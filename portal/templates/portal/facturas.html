@@ -34,7 +34,9 @@
                             <span class="inline-flex items-center justify-center w-6 h-6 rounded bg-indigo-500/10 text-indigo-500 font-black text-xs mr-1">{{ f.tipo_comprobante }}</span>{{ f.numero_comprobante }}
                             {% if f.cae %}<span class="block text-[10px] font-normal muted">CAE {{ f.cae }}</span>{% endif %}
                         </td>
-                        <td>{{ f.periodo_facturado }}{% if f.contratacion %}<a href="{% url 'portal:servicio' f.contratacion_id %}" class="block text-xs link">{{ f.contratacion.servicio }} · {{ f.contratacion.plan.nombre }}</a>{% endif %}</td>
+                        <td>{{ f.periodo_facturado }}{% if f.contratacion %}<a href="{% url 'portal:servicio' f.contratacion_id %}" class="block text-xs link">{{ f.contratacion.servicio }} · {{ f.contratacion.plan.nombre }}</a>{% endif %}
+                            {% with items=f.items.all %}{% if items %}<details class="mt-1"><summary class="text-[11px] muted cursor-pointer">Detalle ({{ items|length }})</summary>
+                                <ul class="text-[11px] mt-1 space-y-0.5">{% for it in items %}<li class="flex justify-between gap-3"><span>{{ it.descripcion }}{% if it.tipo == 'consumo' and it.detalle.tokens %} · {{ it.detalle.tokens|num }} tokens{% endif %}</span><span class="font-semibold whitespace-nowrap">{{ it.subtotal|pesos:2 }}</span></li>{% endfor %}</ul></details>{% endif %}{% endwith %}</td>
                         <td class="muted">{{ f.fecha_emision|date:"d/m/Y" }}</td>
                         <td class="muted">{{ f.fecha_vencimiento|date:"d/m/Y" }}</td>
                         <td class="font-bold">{{ f.monto|pesos:2 }}</td>

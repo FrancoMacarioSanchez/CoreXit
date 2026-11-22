@@ -5,6 +5,8 @@
     <div class="nav-grupo">Plataforma</div>
     {% url 'devpanel:inicio' as u %}{% include "partials/nav_item.html" with href=u clave="inicio" label="Estado general" icon="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" %}
     {% url 'devpanel:eventos' as u %}{% include "partials/nav_item.html" with href=u clave="eventos" label="Log de integración" contador=errores_24h icon="M13 10V3L4 14h7v7l9-11h-7z" %}
+    {% url 'devpanel:tenants' as u %}{% include "partials/nav_item.html" with href=u clave="tenants" label="Tenants y bases" icon="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" %}
+    {% url 'devpanel:conciliar' as u %}{% include "partials/nav_item.html" with href=u clave="conciliar" label="Conciliar Hub ⇄ SaaS" icon="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" %}
     {% url 'devpanel:tenant_nuevo' as u %}{% include "partials/nav_item.html" with href=u clave="tenant_nuevo" label="Nuevo tenant" icon="M12 4v16m8-8H4" %}
     {% url 'devpanel:docs' as u %}{% include "partials/nav_item.html" with href=u clave="docs" label="Contrato de API" icon="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" %}
     <div class="nav-grupo">Operación</div>

@@ -1,0 +1,50 @@
+{% extends "devpanel/base.html" %}
+{% load corex %}
+{% block title %}Conciliar Hub ⇄ SaaS | Dev Console{% endblock %}
+{% block header_title %}Conciliación Hub ⇄ SaaS{% endblock %}
+
+{% block content %}
+<p class="text-sm muted">Se consulta en vivo <code>GET tenants/</code> de cada SaaS y se compara con los tenants del Hub. Lo que está bien no se muestra.</p>
+{% for rep in reportes %}
+<div class="card overflow-hidden">
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <h3 class="card-title flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:{{ rep.s.color }}"></span>{{ rep.s.nombre }}</h3>
+        {% if rep.error %}<span class="badge badge-bad">{{ rep.error|truncatechars:90 }}</span>
+        {% else %}<span class="text-xs muted">{{ rep.ok }} coinciden · {{ rep.solo_saas|length }} solo en el SaaS · {{ rep.solo_hub|length }} solo en el Hub · {{ rep.distinto|length }} con diferencias</span>{% endif %}
+    </div>
+    {% if not rep.error %}
+    {% if not rep.solo_saas and not rep.solo_hub and not rep.distinto %}<p class="p-5 text-sm text-emerald-600 font-semibold">✓ Todo coincide.</p>{% endif %}
+    {% if rep.solo_saas or rep.solo_hub or rep.distinto %}
+    <div class="overflow-x-auto"><table class="tbl">
+        <thead><tr><th>Schema</th><th>Qué pasa</th><th>Hub</th><th>SaaS</th><th class="text-right">Acción</th></tr></thead>
+        <tbody>
+        {% for r in rep.solo_saas %}<tr>
+            <td><code>{{ r.schema_name }}</code><span class="block text-xs muted">{{ r.nombre }}</span></td>
+            <td class="text-sm">Existe en el SaaS pero no en el Hub</td><td>—</td><td>{% estado r.estado %}<span class="block text-xs muted">{{ r.dominio }}</span></td>
+            <td class="text-right"><form method="post">{% csrf_token %}<input type="hidden" name="servicio_id" value="{{ rep.s.id }}"><input type="hidden" name="schema" value="{{ r.schema_name }}">
+                <button name="accion" value="importar" class="btn btn-primary btn-sm">Importar al Hub</button></form></td>
+        </tr>{% endfor %}
+        {% for t in rep.solo_hub %}<tr>
+            <td><a class="link" href="{% url 'devpanel:tenant' t.id %}"><code>{{ t.schema_name }}</code></a><span class="block text-xs muted">{{ t.nombre }}</span></td>
+            <td class="text-sm">Está en el Hub pero el SaaS no lo tiene</td><td>{% estado t.estado %}</td><td>—</td>
+            <td class="text-right whitespace-nowrap"><a href="{% url 'devpanel:tenant' t.id %}" class="btn btn-ghost btn-sm">Reaprovisionar</a>
+                <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="servicio_id" value="{{ rep.s.id }}"><input type="hidden" name="schema" value="{{ t.schema_name }}">
+                <button name="accion" value="baja_hub" class="btn btn-danger btn-sm" onclick="return confirm('¿Marcar como baja en el Hub?')">Marcar baja</button></form></td>
+        </tr>{% endfor %}
+        {% for d in rep.distinto %}<tr>
+            <td><a class="link" href="{% url 'devpanel:tenant' d.t.id %}"><code>{{ d.t.schema_name }}</code></a><span class="block text-xs muted">{{ d.t.nombre }}</span></td>
+            <td class="text-sm">{% if d.campo == 'estado' %}El estado no coincide{% else %}El dominio no coincide{% endif %}</td>
+            <td>{% if d.campo == 'estado' %}{% estado d.t.estado %}{% else %}<span class="text-xs">{{ d.t.dominio }}</span>{% endif %}</td>
+            <td>{% if d.campo == 'estado' %}{% estado d.r.estado %}{% else %}<span class="text-xs">{{ d.r.dominio }}</span>{% endif %}</td>
+            <td class="text-right whitespace-nowrap">{% if d.campo == 'estado' %}
+                <form method="post" class="inline-flex gap-1">{% csrf_token %}<input type="hidden" name="servicio_id" value="{{ rep.s.id }}"><input type="hidden" name="schema" value="{{ d.t.schema_name }}"><input type="hidden" name="estado_saas" value="{{ d.r.estado }}">
+                    <button name="accion" value="estado_saas" class="btn btn-ghost btn-sm" title="El Hub adopta el estado del SaaS">Usar el del SaaS</button>
+                    {% if d.t.estado == 'activo' or d.t.estado == 'suspendido' %}<button name="accion" value="estado_hub" class="btn btn-primary btn-sm" title="Se aplica en el SaaS el estado del Hub">Aplicar el del Hub</button>{% endif %}
+                </form>{% else %}<a href="{% url 'devpanel:tenant_editar' d.t.id %}" class="btn btn-ghost btn-sm">Editar</a>{% endif %}</td>
+        </tr>{% endfor %}
+        </tbody>
+    </table></div>
+    {% endif %}{% endif %}
+</div>
+{% empty %}<div class="card card-pad muted">No hay SaaS activos.</div>{% endfor %}
+{% endblock %}

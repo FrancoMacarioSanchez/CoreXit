@@ -4,58 +4,82 @@
 {% block header_title %}Facturación y cobros{% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-5">
     {% with v=cobranza.pendiente_monto|pesos p=cobranza.pendiente_count|stringformat:"s"|add:" facturas" %}{% include "partials/kpi.html" with titulo="Pendiente" valor=v pie=p color="!text-amber-500" %}{% endwith %}
     {% with v=cobranza.vencido_monto|pesos p=cobranza.vencido_count|stringformat:"s"|add:" facturas" %}{% include "partials/kpi.html" with titulo="Vencido" valor=v pie=p color="!text-red-500" %}{% endwith %}
     {% with v=cobranza.cobrado_total|pesos %}{% include "partials/kpi.html" with titulo="Cobrado histórico" valor=v color="!text-emerald-500" %}{% endwith %}
-    {% include "partials/kpi.html" with titulo="Comprobantes" valor=facturas|length pie="en el listado" %}
+    {% with p=borradores_count|stringformat:"s"|add:" sin emitir" %}{% include "partials/kpi.html" with titulo="Borradores" valor=borradores_count pie=p color="!text-indigo-500" %}{% endwith %}
+    <a href="{% url 'staff:consumo_ia' %}" class="block">{% with v=ia_mes.importe|pesos p="Tokens de IA · "|add:ia_mes_nombre %}{% include "partials/kpi.html" with titulo="IA a facturar" valor=v pie=p color="!text-violet-500" %}{% endwith %}</a>
 </div>
 
 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-    <div id="nueva" class="card card-pad h-fit">
-        <h3 class="card-title mb-1">Cargar factura</h3>
-        <p class="text-xs muted mb-4">Se publica al instante en el portal del cliente.</p>
-        <form method="post" enctype="multipart/form-data" class="space-y-3">
-            {% csrf_token %}<input type="hidden" name="accion" value="crear">
-            {% if form.non_field_errors %}<div class="text-xs text-red-500">{{ form.non_field_errors }}</div>{% endif %}
-            <div class="grid grid-cols-2 gap-3">
-                {% for campo in form %}
-                    <div class="{% if campo.name in 'cliente contratacion periodo_facturado link_pago archivo_pdf' %}col-span-2{% endif %}">
-                        <label class="label">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}
-                    </div>
-                {% endfor %}
+    <div class="space-y-6 h-fit">
+        <div class="card card-pad">
+            <h3 class="card-title mb-1">Nueva factura</h3>
+            <p class="text-xs muted mb-4">Editor con líneas (abono, consumo de tokens, servicios, descuentos). Se guarda como borrador hasta que la emitís.</p>
+            <a href="{% url 'staff:factura_nueva' %}" class="btn btn-primary w-full">+ Crear factura</a>
+        </div>
+        <div class="card card-pad" id="generar">
+            <h3 class="card-title mb-1">Facturación del mes</h3>
+            <p class="text-xs muted mb-4">Crea un borrador por cada contratación activa: <b>abono del mes</b> + <b>consumo de IA del mes anterior</b> (tokens que informan los SaaS). No duplica lo ya facturado.</p>
+            <form method="post" class="space-y-3">{% csrf_token %}<input type="hidden" name="accion" value="generar">
+                <div class="grid grid-cols-2 gap-3">
+                    {% for campo in gen_form %}<div><label class="label">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}</div>{% endfor %}
+                </div>
+                <div class="flex gap-2">
+                    <a href="?previsualizar=1#generar" class="btn btn-ghost flex-1">Ver qué se genera</a>
+                    <button class="btn btn-primary flex-1">Generar borradores</button>
+                </div>
+            </form>
+            {% if preview %}
+            <div class="mt-4 border-t border-slate-200 dark:border-slate-800 pt-3">
+                <p class="text-xs font-semibold mb-2">{{ preview.filas|length }} borrador(es) · total {{ preview.total|pesos }} <span class="muted">(IA de {{ preview.consumo_mes|date:"F Y" }})</span></p>
+                <ul class="text-xs space-y-1 max-h-64 overflow-y-auto">
+                {% for p in preview.filas %}<li class="flex justify-between gap-2"><span>{{ p.contratacion.cliente.nombre_visible }} <span class="muted">· {{ p.contratacion.servicio }}</span></span><span class="font-semibold whitespace-nowrap">{% if p.abono is not None %}{{ p.abono|pesos }}{% endif %}{% if p.ia %} + IA {{ p.ia.importe|pesos }}{% endif %}</span></li>
+                {% empty %}<li class="muted">Nada nuevo para facturar.</li>{% endfor %}
+                </ul>
             </div>
-            <button class="btn btn-primary w-full">Guardar y publicar</button>
-        </form>
+            {% endif %}
+        </div>
     </div>
 
     <div class="card overflow-hidden xl:col-span-2">
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <h3 class="card-title">Comprobantes</h3>
-            <div class="flex gap-1 text-xs font-semibold">
+            <div class="flex flex-wrap gap-1 text-xs font-semibold">
                 <a href="?" class="px-3 py-1.5 rounded-lg {% if not filtro %}bg-indigo-600 text-white{% else %}muted{% endif %}">Todas</a>
+                <a href="?estado=borrador" class="px-3 py-1.5 rounded-lg {% if filtro == 'borrador' %}bg-indigo-600 text-white{% else %}muted{% endif %}">Borradores{% if borradores_count %} ({{ borradores_count }}){% endif %}</a>
                 <a href="?estado=pendiente" class="px-3 py-1.5 rounded-lg {% if filtro == 'pendiente' %}bg-indigo-600 text-white{% else %}muted{% endif %}">Pendientes</a>
                 <a href="?estado=vencido" class="px-3 py-1.5 rounded-lg {% if filtro == 'vencido' %}bg-indigo-600 text-white{% else %}muted{% endif %}">Vencidas</a>
                 <a href="?estado=pagado" class="px-3 py-1.5 rounded-lg {% if filtro == 'pagado' %}bg-indigo-600 text-white{% else %}muted{% endif %}">Pagadas</a>
+                <a href="?estado=anulado" class="px-3 py-1.5 rounded-lg {% if filtro == 'anulado' %}bg-indigo-600 text-white{% else %}muted{% endif %}">Anuladas</a>
             </div>
         </div>
-        <div class="p-4 border-b border-slate-200 dark:border-slate-800"><input type="search" placeholder="Filtrar en la tabla…" class="input" oninput="filtrarTabla(this, 'tablaFacturas')"></div>
+        <form class="p-4 border-b border-slate-200 dark:border-slate-800 flex gap-2" method="get">
+            <input type="hidden" name="estado" value="{{ filtro }}">
+            <input type="search" name="q" value="{{ q }}" placeholder="Buscar por cliente, número o período…" class="input">
+            <button class="btn btn-ghost">Buscar</button>
+        </form>
         <div class="overflow-x-auto">
             <table class="tbl" id="tablaFacturas">
                 <thead><tr><th>Factura</th><th>Cliente</th><th>Monto</th><th>Vence</th><th>Estado</th><th class="text-right">Acción</th></tr></thead>
                 <tbody>
                     {% for f in facturas %}
                         <tr>
-                            <td class="font-semibold">{{ f.tipo_comprobante }} {{ f.numero_comprobante }}<span class="block text-xs font-normal muted">{{ f.periodo_facturado }}</span></td>
+                            <td class="font-semibold"><a href="{% url 'staff:factura_editar' f.id %}" class="link">{{ f.tipo_comprobante }} {{ f.numero_comprobante|default:"(sin número)" }}</a><span class="block text-xs font-normal muted">{{ f.periodo_facturado }}{% with n=f.items.all|length %}{% if n %} · {{ n }} línea{{ n|pluralize:"s" }}{% endif %}{% endwith %}</span></td>
                             <td><a href="{% url 'staff:cliente' f.cliente_id %}" class="link">{{ f.cliente.nombre_visible }}</a><span class="block text-xs muted">{{ f.contratacion.servicio|default:"" }}</span></td>
                             <td class="font-bold">{{ f.monto|pesos }}</td>
                             <td class="text-xs">{{ f.fecha_vencimiento|date:"d/m/Y" }}</td>
                             <td>{% estado f.estado_real %}</td>
                             <td class="text-right whitespace-nowrap">
+                                <a href="{% url 'staff:factura_editar' f.id %}" class="btn btn-ghost btn-sm">{% if f.editable %}Editar{% else %}Ver{% endif %}</a>
                                 {% if f.archivo_pdf %}<a href="{% url 'staff:factura_pdf' f.id %}" target="_blank" class="btn btn-ghost btn-sm">PDF</a>{% endif %}
-                                {% if f.estado == 'pendiente' or f.estado == 'vencido' %}
+                                {% if f.estado == 'borrador' %}
+                                    <form method="post" class="inline-flex">{% csrf_token %}<input type="hidden" name="factura_id" value="{{ f.id }}"><input type="hidden" name="volver" value="{{ request.get_full_path }}">
+                                        <button name="accion" value="emitir" class="btn btn-primary btn-sm" title="Publicar en el portal del cliente">Emitir</button></form>
+                                {% elif f.estado == 'pendiente' or f.estado == 'vencido' %}
                                     <form method="post" class="inline-flex gap-1">{% csrf_token %}
-                                        <input type="hidden" name="factura_id" value="{{ f.id }}">
+                                        <input type="hidden" name="factura_id" value="{{ f.id }}"><input type="hidden" name="volver" value="{{ request.get_full_path }}">
                                         <select name="metodo_pago" class="input !w-auto !py-1 text-xs">{% for v, l in metodos %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
                                         <button name="accion" value="pagada" class="btn btn-ok btn-sm">✓</button>
                                         <button name="accion" value="anular" class="btn btn-danger btn-sm" onclick="return confirm('¿Anular la factura?')">✕</button>

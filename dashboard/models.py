@@ -269,6 +269,7 @@ class Membresia(models.Model):
 class FacturaCliente(models.Model):
     TIPO_CHOICES = [('A', 'Factura A'), ('B', 'Factura B'), ('C', 'Factura C')]
     ESTADO_PAGO_CHOICES = [
+        ('borrador', 'Borrador'),
         ('pendiente', 'Pendiente de Pago'),
         ('pagado', 'Pagado'),
         ('vencido', 'Vencido'),
@@ -283,7 +284,8 @@ class FacturaCliente(models.Model):
     cliente = models.ForeignKey(ClienteProfile, on_delete=models.CASCADE, related_name='facturas')
     contratacion = models.ForeignKey(Contratacion, on_delete=models.SET_NULL, null=True, blank=True, related_name='facturas')
     tipo_comprobante = models.CharField(max_length=2, choices=TIPO_CHOICES, default='C')
-    numero_comprobante = models.CharField(max_length=20, help_text="Ej: 00001-00000145")
+    numero_comprobante = models.CharField(max_length=20, blank=True, default='',
+                                          help_text="Ej: 00001-00000145 (obligatorio para emitir)")
     cae = models.CharField(max_length=30, blank=True, null=True, help_text="CAE de ARCA (opcional)")
     periodo_facturado = models.CharField(max_length=50, help_text="Ej: Octubre 2026")
     fecha_emision = models.DateField(default=timezone.now)
@@ -295,11 +297,44 @@ class FacturaCliente(models.Model):
     referencia_pago = models.CharField(max_length=100, blank=True, null=True, help_text="ID de operación MP o comprobante")
     link_pago = models.URLField(blank=True, null=True, help_text="Link de Mercado Pago si está pendiente")
     archivo_pdf = models.FileField(upload_to='facturas_clientes/', blank=True, null=True)
+    consumo_desde = models.DateField(blank=True, null=True, help_text="Período de consumo (tokens de IA, etc.) que se factura")
+    consumo_hasta = models.DateField(blank=True, null=True)
+    notas = models.TextField(blank=True, default='', help_text="Notas internas (el cliente no las ve)")
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    actualizada = models.DateTimeField(auto_now=True, null=True)
 
     class Meta:
         ordering = ['-fecha_emision', '-id']
         verbose_name = 'Factura'
         verbose_name_plural = 'Facturas'
+
+    VISIBLES_CLIENTE = ('pendiente', 'pagado', 'vencido', 'anulado')
+
+    @property
+    def es_borrador(self):
+        return self.estado == 'borrador'
+
+    @property
+    def editable(self):
+        return self.estado in ('borrador', 'pendiente', 'vencido')
+
+    def recalcular(self, guardar=True):
+        """Si tiene ítems, el monto es la suma de los ítems."""
+        items = list(self.items.all())
+        if items:
+            self.monto = sum((i.subtotal for i in items), Decimal('0'))
+            if guardar:
+                self.save(update_fields=['monto', 'actualizada'])
+        return self.monto
+
+    @property
+    def costo_total(self):
+        return sum((i.costo or Decimal('0') for i in self.items.all()), Decimal('0'))
+
+    @property
+    def tenant(self):
+        return getattr(self.contratacion, 'tenant', None) if self.contratacion_id else None
 
     def __str__(self):
         return f"Factura {self.tipo_comprobante} {self.numero_comprobante} - {self.cliente.nombre_visible}"
@@ -312,6 +347,46 @@ class FacturaCliente(models.Model):
     def estado_real(self):
         """Estado a mostrar: una pendiente con fecha pasada se muestra como vencida."""
         return 'vencido' if self.esta_vencida else self.estado
+
+
+class ItemFactura(models.Model):
+    """Línea de una factura: abono del plan, consumo (tokens de IA), servicios, descuentos."""
+    TIPOS = [
+        ('abono', 'Abono del plan'),
+        ('consumo', 'Consumo (tokens de IA, etc.)'),
+        ('servicio', 'Servicio / implementación'),
+        ('descuento', 'Descuento'),
+        ('otro', 'Otro'),
+    ]
+    factura = models.ForeignKey(FacturaCliente, on_delete=models.CASCADE, related_name='items')
+    tipo = models.CharField(max_length=10, choices=TIPOS, default='abono')
+    descripcion = models.CharField(max_length=200)
+    cantidad = models.DecimalField(max_digits=14, decimal_places=3, default=1)
+    unidad = models.CharField(max_length=20, blank=True, default='', help_text="Ej: mes, 1.000 tokens, hora")
+    precio_unitario = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    costo = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                help_text="Costo para CoreX (p. ej. lo que cobra Google por esos tokens). Solo staff.")
+    detalle = models.JSONField(default=dict, blank=True, help_text="Datos de origen (tokens, análisis, período)")
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['orden', 'id']
+        verbose_name = 'Ítem de factura'
+        verbose_name_plural = 'Ítems de factura'
+
+    def __str__(self):
+        return self.descripcion
+
+    @property
+    def subtotal(self):
+        valor = (self.cantidad or Decimal('0')) * (self.precio_unitario or Decimal('0'))
+        if self.tipo == 'descuento' and valor > 0:
+            valor = -valor
+        return valor.quantize(Decimal('0.01'))
+
+    @property
+    def margen(self):
+        return None if self.costo is None else self.subtotal - self.costo
 
 
 # =============================================================================
