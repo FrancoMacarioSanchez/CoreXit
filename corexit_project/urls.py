@@ -1,14 +1,22 @@
 from django.conf import settings
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path
 from django.views.generic import RedirectView
 
 from dashboard import views as dashboard_views
 
+
+def ads_txt(request):
+    """ads.txt de Google AdSense: autoriza a corexit.tech a mostrar anuncios de la cuenta ca-pub-4869483688453087."""
+    return HttpResponse('google.com, pub-4869483688453087, DIRECT, f08c47fec0942fa0\n', content_type='text/plain')
+
+
 admin.site.site_header = 'CoreX · Administración'
 admin.site.site_title = 'CoreX Admin'
 
 urlpatterns = [
+    path('ads.txt', ads_txt),
     path('admin/', admin.site.urls),
 
     # Autenticación, registro desde la landing y redirección por rol
