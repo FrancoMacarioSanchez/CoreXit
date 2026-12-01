@@ -5,7 +5,7 @@ Deja un SaaS listo en el Hub: servicio, métricas que reporta y conexión API.
     python manage.py corex_setup gestionar --api-url https://gestionar.corexit.tech/corex/v1/ --api-token <token>
     python manage.py corex_setup entrenar  --api-url https://entrenar.corexit.tech/corex/v1/  --api-token <token>
     python manage.py corex_setup rumbo     --api-url https://rumbo.corexit.tech/corex/v1/     --api-token <token>
-    python manage.py corex_setup nexoretail --api-url https://rtl.corexit.tech/corex/v1/     --api-token <token>
+    python manage.py corex_setup nexoretail --api-url https://rtlapi.corexit.tech/corex/v1/     --api-token <token>
     python manage.py corex_setup --todos            # solo servicios + métricas, sin API
 
 Es idempotente. Los planes (y sus límites) se cargan en el admin: el NOMBRE de cada plan

@@ -15,7 +15,7 @@ class NexoRetailLandingTests(TestCase):
         self.assertContains(r, 'se publican muy pronto')
 
     def test_setup_y_planes_desde_la_base(self):
-        call_command('corex_setup', 'nexoretail', '--api-url', 'https://rtl.corexit.tech/corex/v1/',
+        call_command('corex_setup', 'nexoretail', '--api-url', 'https://rtlapi.corexit.tech/corex/v1/',
                      '--api-token', 'tok', stdout=StringIO())
         s = Servicio.objects.get(slug='nexoretail')
         self.assertTrue(s.tiene_api)

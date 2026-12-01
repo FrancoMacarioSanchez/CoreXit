@@ -29,16 +29,15 @@ def index_view(request):
 
 
 def facturar_view(request):
-    # Traemos los planes activos de FacturAR ordenados por precio
-    planes = PlanServicio.objects.filter(
-        servicio__nombre__icontains='FacturAR',
-        activo=True
-    ).order_by('precio_mensual')
-
-    context = {
-        'planes': planes
-    }
-    return render(request, 'landing/facturar.html', context)
+    """Landing de FacturAR: planes activos ordenados por precio (Admin → Planes)."""
+    qs = PlanServicio.objects.filter(servicio__nombre__icontains='FacturAR', activo=True).order_by('precio_mensual')
+    planes = [{
+        'plan': p,
+        'lineas': [ln.strip() for ln in (p.descripcion or '').splitlines() if ln.strip()],
+        'destacado': p.nombre == 'Profesional',
+        'con_precio': p.precio_mensual > 0,
+    } for p in qs]
+    return render(request, 'landing/facturar.html', {'planes': planes})
 
 
 def _clave(nombre):

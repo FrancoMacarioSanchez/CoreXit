@@ -1,338 +1,283 @@
-<!DOCTYPE html>
-<html lang="es" class="scroll-smooth">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CoreX | Next-Gen Software Solutions</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
-                    colors: {
-                        background: '#09090b', // Zinc 950
-                        surface: '#18181b',    // Zinc 900
-                        cyan: { 400: '#22d3ee', 500: '#06b6d4' },
-                        violet: { 500: '#8b5cf6', 600: '#7c3aed' }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            background-color: #09090b;
-            color: #fafafa;
-            overflow-x: hidden;
-        }
+{% extends 'landing/_base.html' %}
+{% block title %}CoreX — Software que hace crecer tu negocio{% endblock %}
+{% block description %}CoreX desarrolla sistemas en la nube para empresas argentinas: FacturAR, GestionAR, Nexo Retail y desarrollos a medida, todo gestionado desde un mismo portal.{% endblock %}
+{% block og_title %}CoreX — Software que hace crecer tu negocio{% endblock %}
+{% block og_description %}Facturación ARCA, gestión de comercios, corralones y sistemas a medida.{% endblock %}
+{% block accent %}--a1: 34 211 238; --a2: 139 92 246; --a3: 59 130 246;{% endblock %}
 
-        /* Mesh Gradient Animation */
-        @keyframes blob {
-            0% { transform: translate(0px, 0px) scale(1); }
-            33% { transform: translate(30px, -50px) scale(1.1); }
-            66% { transform: translate(-20px, 20px) scale(0.9); }
-            100% { transform: translate(0px, 0px) scale(1); }
-        }
-        .animate-blob {
-            animation: blob 15s infinite alternate ease-in-out;
-        }
-        .animation-delay-2000 { animation-delay: 2s; }
-        .animation-delay-4000 { animation-delay: 4s; }
+{% block brand %}
+<span class="relative w-9 h-9 rounded-xl accent-fill grid place-items-center shadow-lg"><i class="ph-fill ph-hexagon text-xl"></i></span>
+<span class="display text-2xl font-bold tx">Core<span class="grad-text">X</span></span>
+{% endblock %}
+{% block nav_links %}
+<a href="#ecosistema" class="nav-link">Ecosistema</a>
+<a href="#portal" class="nav-link">Portal</a>
+<a href="#a-medida" class="nav-link">A medida</a>
+<a href="#contacto" class="nav-link">Contacto</a>
+{% endblock %}
+{% block nav_links_mobile %}
+<a href="#ecosistema" class="nav-link">Ecosistema</a>
+<a href="#portal" class="nav-link">Portal</a>
+<a href="#a-medida" class="nav-link">A medida</a>
+{% endblock %}
+{% block nav_cta %}<span class="hidden sm:inline-flex"><a href="#ecosistema" class="btn btn-primary !py-2.5 !px-5 !text-sm" data-magnetic>Ver sistemas</a></span>{% endblock %}
 
-        /* Animated Text Gradient */
-        .text-gradient {
-            background: linear-gradient(to right, #22d3ee, #8b5cf6, #22d3ee);
-            background-size: 200% auto;
-            color: transparent;
-            -webkit-background-clip: text;
-            background-clip: text;
-            animation: shine 4s linear infinite;
-        }
-        @keyframes shine {
-            to { background-position: 200% center; }
-        }
-
-        /* Glassmorphism & Bento Box utilities */
-        .glass {
-            background: rgba(24, 24, 27, 0.4);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        .bento-card {
-            background: linear-gradient(145deg, rgba(24, 24, 27, 0.6) 0%, rgba(9, 9, 11, 0.8) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .bento-card:hover {
-            border-color: rgba(34, 211, 238, 0.4);
-            transform: translateY(-4px);
-            box-shadow: 0 10px 40px -10px rgba(34, 211, 238, 0.15);
-        }
-        .bento-card-amber:hover {
-            border-color: rgba(245, 158, 11, 0.4);
-            box-shadow: 0 10px 40px -10px rgba(245, 158, 11, 0.15);
-        }
-        .bento-card-violet:hover {
-            border-color: rgba(139, 92, 246, 0.4);
-            box-shadow: 0 10px 40px -10px rgba(139, 92, 246, 0.15);
-        }
-
-        /* Form Input Glow */
-        .input-glow:focus {
-            outline: none;
-            border-color: #8b5cf6;
-            box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2), 0 0 20px rgba(139, 92, 246, 0.3);
-        }
-
-        /* Bottom Button Pulse */
-        @keyframes pulse-glow {
-            0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
-            70% { box-shadow: 0 0 0 20px rgba(34, 211, 238, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
-        }
-        .btn-ingresar {
-            animation: pulse-glow 3s infinite;
-        }
-        .btn-ingresar:hover {
-            box-shadow: 0 0 30px rgba(34, 211, 238, 0.6);
-            animation: none;
-        }
-    </style>
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4869483688453087"
-         crossorigin="anonymous"></script>
-</head>
-<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
-
-    <div class="fixed inset-0 w-full h-full -z-10 overflow-hidden bg-background">
-        <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-cyan-600/20 mix-blend-screen filter blur-[120px] animate-blob"></div>
-        <div class="absolute top-[20%] right-[-10%] w-[45vw] h-[45vw] rounded-full bg-violet-600/20 mix-blend-screen filter blur-[120px] animate-blob animation-delay-2000"></div>
-        <div class="absolute bottom-[-20%] left-[20%] w-[60vw] h-[60vw] rounded-full bg-blue-600/10 mix-blend-screen filter blur-[150px] animate-blob animation-delay-4000"></div>
+{% block content %}
+<!-- HERO -->
+<section class="relative min-h-[100svh] flex items-center pt-32 pb-20 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam"></div></div>
+    <!-- Productos orbitando, con parallax de scroll y de mouse -->
+    <div class="hidden lg:block absolute inset-0 pointer-events-none" aria-hidden="true">
+        <div class="absolute left-[7%] top-[26%]" data-speed="0.35"><div data-mouse="-40"><div class="card card-solid rounded-2xl px-4 py-3 flex items-center gap-3 float-y" style="--a1: 6 182 212;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-receipt"></i></span><div><p class="text-sm font-bold tx">FacturAR</p><p class="text-[11px] tx-3">CAE aprobado · 0,4 s</p></div></div></div></div>
+        <div class="absolute right-[8%] top-[22%]" data-speed="0.55"><div data-mouse="50"><div class="card card-solid rounded-2xl px-4 py-3 flex items-center gap-3 float-y d2" style="--a1: 99 102 241;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-storefront"></i></span><div><p class="text-sm font-bold tx">GestionAR</p><p class="text-[11px] tx-3">Venta #1.248 · $ 18.400</p></div></div></div></div>
+        <div class="absolute right-[13%] bottom-[16%]" data-speed="0.25"><div data-mouse="-30"><div class="card card-solid rounded-2xl px-4 py-3 flex items-center gap-3 float-y d3" style="--a1: 245 158 11;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-wall"></i></span><div><p class="text-sm font-bold tx">Nexo Retail</p><p class="text-[11px] tx-3">Pared #1 · 137 ladrillos</p></div></div></div></div>
+        <div class="absolute left-[11%] bottom-[18%]" data-speed="0.45"><div data-mouse="35"><div class="card card-solid rounded-full px-4 py-2.5 flex items-center gap-2 float-y d2"><span class="dot-live"></span><span class="text-xs font-semibold tx-2">Todo en la nube, 24/7</span></div></div></div>
     </div>
 
-    <nav class="fixed top-0 w-full z-50 glass border-b-0">
-        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-            <a href="#" class="flex items-center gap-2 group">
-                <i class="ph-fill ph-hexagon text-3xl text-cyan-400 group-hover:drop-shadow-[0_0_10px_rgba(34,211,238,0.8)] transition-all"></i>
-                <span class="text-2xl font-bold tracking-tighter text-white">Core<span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-violet-500">X</span></span>
-            </a>
-            <div class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
-                <a href="#ecosystem" class="hover:text-cyan-400 transition-colors">Ecosistema</a>
-                <a href="#custom" class="hover:text-violet-400 transition-colors">A Medida</a>
-                <a href="#contacto" class="hover:text-white transition-colors">Contacto</a>
-            </div>
-            <a href="{% url 'login' %}" class="hidden md:flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-5 py-2 rounded-full text-sm font-medium transition-all hover:border-cyan-500/50 hover:shadow-[0_0_15px_rgba(34,211,238,0.2)]">
-                Acceso Clientes <i class="ph ph-arrow-right"></i>
-            </a>
-        </div>
-    </nav>
-
-    <section class="relative pt-40 pb-20 lg:pt-56 lg:pb-32 px-6 overflow-hidden flex flex-col items-center text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-semibold uppercase tracking-widest mb-8 backdrop-blur-md">
-            <span class="relative flex h-2 w-2">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
-            </span>
-            Sistemas Inteligentes, Resultados Reales
-        </div>
-        
-        <h1 class="text-5xl md:text-7xl lg:text-8xl font-extrabold tracking-tighter mb-6 leading-tight max-w-5xl">
-            Software diseñado para <br class="hidden md:block" />
-            <span class="text-gradient">escalar el futuro.</span>
+    <div class="relative max-w-5xl mx-auto px-5 text-center" data-speed="-0.15">
+        <span class="chip chip-a mb-8" data-rv="down"><span class="dot-live"></span> Sistemas inteligentes, resultados reales</span>
+        <h1 class="display text-[2.9rem] leading-[1.02] sm:text-7xl lg:text-[6.2rem] font-bold tx" data-split>
+            Software diseñado para <span class="grad-text">escalar tu negocio.</span>
         </h1>
-        
-        <p class="text-lg md:text-xl text-zinc-400 max-w-2xl mb-10 font-light leading-relaxed">
-            Desde facturación electrónica validada hasta gestión integral de stock. Construimos ecosistemas digitales premium para empresas que no se conforman.
+        <p class="mt-7 text-lg md:text-xl tx-2 max-w-2xl mx-auto leading-relaxed" data-rv="up" style="--i:4">
+            Desde facturación electrónica con ARCA hasta la gestión completa de tu comercio o tu corralón. Sistemas listos para usar, o hechos a tu medida.
         </p>
-        
-        <div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-            <a href="#ecosystem" class="bg-cyan-500 hover:bg-cyan-400 text-zinc-950 px-8 py-4 rounded-xl font-semibold transition-all shadow-[0_0_20px_rgba(6,182,212,0.4)] hover:shadow-[0_0_30px_rgba(34,211,238,0.6)] flex items-center justify-center gap-2">
-                Explorar Soluciones <i class="ph-bold ph-rocket-launch"></i>
-            </a>
-            <a href="#custom" class="bg-zinc-900/80 backdrop-blur-md border border-zinc-700 hover:border-zinc-500 text-white px-8 py-4 rounded-xl font-medium transition-all flex items-center justify-center gap-2">
-                Desarrollo a Medida <i class="ph ph-code"></i>
-            </a>
+        <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center" data-rv="up" style="--i:6">
+            <a href="#ecosistema" class="btn btn-primary" data-magnetic>Explorar soluciones <i class="ph-bold ph-rocket-launch arrow"></i></a>
+            <a href="#a-medida" class="btn btn-ghost" data-magnetic>Desarrollo a medida <i class="ph-bold ph-code"></i></a>
         </div>
-    </section>
+        <a href="#ecosistema" class="mt-16 inline-flex flex-col items-center gap-2 text-xs tx-3" data-rv="up" style="--i:8" aria-label="Bajar">
+            <span class="w-6 h-10 rounded-full border-2 ln grid justify-center pt-2"><span class="w-1 h-2 rounded-full bg-current float-y"></span></span>
+        </a>
+    </div>
+</section>
 
-    <section id="ecosystem" class="py-24 px-6 relative z-10">
-        <div class="max-w-7xl mx-auto">
-            <div class="mb-16">
-                <h2 class="text-3xl md:text-5xl font-bold tracking-tight mb-4">Ecosistema <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">CoreX</span></h2>
-                <p class="text-zinc-400 text-lg">Soluciones empaquetadas, listas para transformar tu operativa.</p>
-            </div>
+<!-- MARQUESINA -->
+<section class="border-y ln bg-soft py-6">
+    <div class="marquee">
+        <div class="marquee-track text-sm font-bold uppercase tracking-[.2em] tx-3">
+            <span class="flex items-center gap-3"><i class="ph-fill ph-seal-check tx-a text-lg"></i>Facturación ARCA</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-package tx-a text-lg"></i>Stock en vivo</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-ruler tx-a text-lg"></i>Cálculo de obra</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-shopping-cart tx-a text-lg"></i>Tienda web</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-plugs-connected tx-a text-lg"></i>Integraciones API</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-cloud tx-a text-lg"></i>100% en la nube</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-chart-line-up tx-a text-lg"></i>Informes en tiempo real</span>
+            <span class="flex items-center gap-3"><i class="ph-fill ph-device-mobile tx-a text-lg"></i>Desde cualquier dispositivo</span>
+        </div>
+    </div>
+</section>
 
-            <!-- Bento Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
-                <!-- FacturAR (Span 2) -->
-                <div class="lg:col-span-2 bento-card rounded-3xl p-8 md:p-12 relative overflow-hidden group flex flex-col justify-between min-h-[400px]">
-                    <div class="absolute top-0 right-0 -mr-20 -mt-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl group-hover:bg-cyan-500/20 transition-all duration-700"></div>
-                    
+<!-- NÚMEROS -->
+<section class="py-20">
+    <div class="max-w-5xl mx-auto px-5 grid grid-cols-1 sm:grid-cols-3 gap-6" data-stagger>
+        <div class="card rounded-3xl p-8 text-center" data-rv="up"><p class="display text-6xl font-bold grad-text" data-count="3">0</p><p class="tx-2 mt-2">sistemas listos para usar</p></div>
+        <div class="card rounded-3xl p-8 text-center" data-rv="up"><p class="display text-6xl font-bold grad-text" data-count="100" data-suffix="%">0</p><p class="tx-2 mt-2">web: nada que instalar</p></div>
+        <div class="card rounded-3xl p-8 text-center" data-rv="up"><p class="display text-6xl font-bold grad-text" data-count="1">0</p><p class="tx-2 mt-2">portal para manejar todo</p></div>
+    </div>
+</section>
+
+<!-- ECOSISTEMA -->
+<section id="ecosistema" class="relative py-24 md:py-32">
+    <div class="max-w-7xl mx-auto px-5">
+        <div class="max-w-3xl mb-16">
+            <p class="eyebrow mb-4" data-rv="up">Ecosistema</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx" data-split>Soluciones empaquetadas, <span class="tx-3">listas para tu operativa.</span></h2>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- FacturAR -->
+            <a href="{% url 'facturar' %}" class="card lift group lg:col-span-2 rounded-[2rem] p-8 md:p-12 overflow-hidden min-h-[420px] flex flex-col justify-between" style="--a1: 6 182 212; --a2: 99 102 241;" data-rv="left">
+                <div class="absolute -right-24 -top-24 w-80 h-80 rounded-full blur-3xl opacity-40 group-hover:opacity-70 transition-opacity duration-700" style="background: rgb(6 182 212 / .35)" aria-hidden="true"></div>
+                <div class="relative grid md:grid-cols-[1fr_auto] gap-8 items-start">
                     <div>
-                        <div class="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mb-6">
-                            <i class="ph-fill ph-receipt text-3xl text-cyan-400"></i>
-                        </div>
-                        <h3 class="text-3xl md:text-4xl font-bold mb-4">FacturAR</h3>
-                        <p class="text-zinc-400 text-lg max-w-lg leading-relaxed mb-8">
-                            Motor de facturación electrónica conectado en tiempo real con ARCA. Emite comprobantes, gestiona clientes y automatiza reportes impositivos sin fricción.
-                        </p>
+                        <span class="icon-box mb-6"><i class="ph-fill ph-receipt"></i></span>
+                        <h3 class="display text-4xl font-bold tx mb-4">FacturAR</h3>
+                        <p class="tx-2 text-lg max-w-md leading-relaxed">Facturación electrónica conectada en tiempo real con ARCA. Comprobantes, clientes y control del tope de monotributo, sin fricción.</p>
                     </div>
-                    
-                    <div class="flex flex-wrap gap-3">
-                        <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-cyan-400"></i> API ARCA Nativa</span>
-                        <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-cyan-400"></i> Multi-Empresa</span>
-                        <a href="{% url 'facturar' %}" class="mt-4 md:mt-0 ml-auto flex items-center gap-2 text-cyan-400 hover:text-cyan-300 font-medium group-hover:translate-x-2 transition-transform">
-                            Descubrir FacturAR <i class="ph-bold ph-arrow-right"></i>
-                        </a>
+                    <div class="hidden md:block w-56" data-speed="0.12" aria-hidden="true">
+                        <div class="mock rounded-2xl p-4 shadow-xl rotate-3 group-hover:rotate-0 transition-transform duration-700">
+                            <p class="text-[10px] tx-3 uppercase tracking-wider">Factura B · 0004-00001523</p>
+                            <p class="display text-2xl font-bold tx mt-2">$ 84.700</p>
+                            <div class="mt-3 h-1.5 rounded-full bg-soft overflow-hidden"><div class="h-full w-3/4 rounded-full" style="background: linear-gradient(90deg, rgb(6 182 212), rgb(99 102 241))"></div></div>
+                            <p class="text-[10px] mt-2 font-semibold" style="color: rgb(16 185 129)"><i class="ph-bold ph-check-circle"></i> CAE aprobado</p>
+                        </div>
                     </div>
                 </div>
+                <div class="relative flex flex-wrap items-center gap-3 mt-10">
+                    <span class="chip"><i class="ph-bold ph-check tx-a"></i> API ARCA nativa</span>
+                    <span class="chip"><i class="ph-bold ph-check tx-a"></i> Multi-empresa</span>
+                    <span class="ml-auto font-bold tx-a flex items-center gap-2">Descubrir FacturAR <i class="ph-bold ph-arrow-right group-hover:translate-x-2 transition-transform"></i></span>
+                </div>
+            </a>
 
-                <!-- GestionAR (Span 1) -->
-                <div class="lg:col-span-1 bento-card bento-card-violet rounded-3xl p-8 md:p-10 relative overflow-hidden group flex flex-col justify-between min-h-[400px]">
-                    <div class="absolute bottom-0 right-0 -mr-10 -mb-10 w-48 h-48 bg-violet-500/10 rounded-full blur-2xl group-hover:bg-violet-500/20 transition-all duration-700"></div>
-                    
+            <!-- GestionAR -->
+            <a href="{% url 'gestionar' %}" class="card lift group rounded-[2rem] p-8 md:p-10 overflow-hidden min-h-[420px] flex flex-col justify-between" style="--a1: 99 102 241; --a2: 168 85 247;" data-rv="right">
+                <div class="absolute -left-16 -bottom-16 w-64 h-64 rounded-full blur-3xl opacity-40 group-hover:opacity-70 transition-opacity duration-700" style="background: rgb(139 92 246 / .35)" aria-hidden="true"></div>
+                <div class="relative">
+                    <span class="icon-box mb-6"><i class="ph-fill ph-storefront"></i></span>
+                    <h3 class="display text-3xl font-bold tx mb-4">GestionAR</h3>
+                    <p class="tx-2 leading-relaxed">Caja, stock, tienda web y facturación ARCA para tu comercio, con tu propia dirección web.</p>
+                </div>
+                <span class="relative btn btn-ghost w-full mt-8">Ver GestionAR <i class="ph-bold ph-arrow-right arrow"></i></span>
+            </a>
+
+            <!-- Nexo Retail -->
+            <a href="{% url 'nexoretail' %}" class="card lift group lg:col-span-3 rounded-[2rem] p-8 md:p-12 overflow-hidden" style="--a1: 245 158 11; --a2: 234 88 12;" data-rv="up">
+                <div class="absolute left-1/3 -top-28 w-[28rem] h-72 rounded-full blur-3xl opacity-30 group-hover:opacity-60 transition-opacity duration-700" style="background: rgb(245 158 11 / .4)" aria-hidden="true"></div>
+                <div class="relative grid md:grid-cols-[1.2fr_1fr] gap-10 items-center">
                     <div>
-                        <div class="w-14 h-14 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-6">
-                            <i class="ph-fill ph-storefront text-3xl text-violet-400"></i>
-                        </div>
-                        <h3 class="text-2xl font-bold mb-4">GestionAR</h3>
-                        <p class="text-zinc-400 leading-relaxed mb-8">
-                            Caja, stock, tienda web y facturación ARCA para tu comercio. Planes Starter, Ecommerce y Empresa, con tu propia dirección web.
-                        </p>
-                    </div>
-
-                    <a href="{% url 'gestionar' %}" class="inline-flex items-center justify-center w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-6 py-3 rounded-xl font-medium transition-colors text-white group-hover:border-violet-500/50">
-                        Ver GestionAR
-                    </a>
-                </div>
-
-                <!-- Nexo Retail (Span 3) -->
-                <div class="lg:col-span-3 bento-card bento-card-amber rounded-3xl p-8 md:p-12 relative overflow-hidden group">
-                    <div class="absolute top-0 left-1/3 -mt-24 w-96 h-72 bg-amber-500/10 rounded-full blur-3xl group-hover:bg-amber-500/20 transition-all duration-700"></div>
-                    <div class="relative grid md:grid-cols-[1fr_auto] gap-8 items-center">
-                        <div>
-                            <div class="flex items-center gap-4 mb-5">
-                                <div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                                    <i class="ph-fill ph-wall text-3xl text-amber-400"></i>
-                                </div>
-                                <span class="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">Nuevo</span>
-                            </div>
-                            <h3 class="text-3xl font-bold mb-4">Nexo Retail</h3>
-                            <p class="text-zinc-400 text-lg max-w-2xl leading-relaxed">
-                                El sistema para corralones y mayoristas de construcción: presupuestos, stock, envíos e informes, con un previsualizador de obra que calcula ladrillos, cemento, cal y arena, y una calculadora para tus clientes.
-                            </p>
-                            <div class="flex flex-wrap gap-3 mt-6">
-                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Cálculo de materiales</span>
-                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Informe de obra en PDF</span>
-                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Envíos e informes</span>
-                            </div>
-                        </div>
-                        <a href="{% url 'nexoretail' %}" class="inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-zinc-950 px-8 py-4 rounded-xl font-semibold transition-all shadow-[0_0_20px_rgba(245,158,11,0.3)] group-hover:translate-x-1 whitespace-nowrap">
-                            Ver Nexo Retail <i class="ph-bold ph-arrow-right"></i>
-                        </a>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <section id="custom" class="py-24 px-6">
-        <div class="max-w-7xl mx-auto">
-            <div class="bento-card rounded-[2.5rem] p-1 border border-zinc-800 overflow-hidden relative">
-                <div class="absolute inset-0 bg-gradient-to-br from-violet-600/5 via-transparent to-cyan-600/5 z-0"></div>
-                
-                <div class="grid grid-cols-1 lg:grid-cols-2 bg-zinc-950/80 backdrop-blur-xl rounded-[2.3rem] z-10 relative">
-                    
-                    <!-- Left side: Text -->
-                    <div class="p-10 md:p-16 flex flex-col justify-center border-b lg:border-b-0 lg:border-r border-zinc-800/50">
-                        <div class="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-8">
-                            <i class="ph-fill ph-cpu text-2xl text-violet-400"></i>
-                        </div>
-                        <h2 class="text-3xl md:text-4xl font-bold mb-6">Sistemas a Medida</h2>
-                        <p class="text-zinc-400 text-lg mb-8 leading-relaxed">
-                            Diseñamos software premium que se adapta milimétricamente a la lógica de tu negocio. Desde arquitecturas Cloud hasta integraciones complejas.
-                        </p>
-                        <div class="space-y-4">
-                            <div class="flex items-center gap-4 text-zinc-300">
-                                <i class="ph-fill ph-device-mobile text-xl text-zinc-500"></i> Apps Nativas e Híbridas
-                            </div>
-                            <div class="flex items-center gap-4 text-zinc-300">
-                                <i class="ph-fill ph-plugs-connected text-xl text-zinc-500"></i> Integraciones API
-                            </div>
-                            <div class="flex items-center gap-4 text-zinc-300">
-                                <i class="ph-fill ph-cloud-arrow-up text-xl text-zinc-500"></i> Arquitectura Cloud
-                            </div>
+                        <div class="flex items-center gap-3 mb-6"><span class="icon-box"><i class="ph-fill ph-wall"></i></span><span class="chip chip-a">Nuevo</span></div>
+                        <h3 class="display text-4xl font-bold tx mb-4">Nexo Retail</h3>
+                        <p class="tx-2 text-lg max-w-2xl leading-relaxed">El sistema para corralones: presupuestos, stock, envíos e informes, con un previsualizador de obra que calcula ladrillos, cemento, cal y arena.</p>
+                        <div class="flex flex-wrap gap-3 mt-7">
+                            <span class="chip"><i class="ph-bold ph-check tx-a"></i> Cálculo de materiales</span>
+                            <span class="chip"><i class="ph-bold ph-check tx-a"></i> Informe de obra en PDF</span>
+                            <span class="chip"><i class="ph-bold ph-check tx-a"></i> Calculadora para clientes</span>
                         </div>
                     </div>
-
-                    <!-- Right side: Form -->
-                    <div class="p-10 md:p-16 bg-zinc-900/20">
-                        <form onsubmit="event.preventDefault();" class="space-y-6">
-                            <div class="space-y-2">
-                                <label class="text-sm font-medium text-zinc-400">Nombre o Empresa</label>
-                                <input type="text" class="w-full bg-zinc-900/50 border border-zinc-800 rounded-xl px-4 py-3 text-white placeholder-zinc-600 input-glow transition-all" placeholder="Ej. Acme Corp" required>
-                            </div>
-                            <div class="space-y-2">
-                                <label class="text-sm font-medium text-zinc-400">Email corporativo</label>
-                                <input type="email" class="w-full bg-zinc-900/50 border border-zinc-800 rounded-xl px-4 py-3 text-white placeholder-zinc-600 input-glow transition-all" placeholder="hola@empresa.com" required>
-                            </div>
-                            <div class="space-y-2">
-                                <label class="text-sm font-medium text-zinc-400">¿Qué necesitas construir?</label>
-                                <textarea rows="4" class="w-full bg-zinc-900/50 border border-zinc-800 rounded-xl px-4 py-3 text-white placeholder-zinc-600 input-glow transition-all resize-none" placeholder="Describe brevemente el flujo principal del sistema..." required></textarea>
-                            </div>
-                            <button type="submit" class="w-full bg-white text-zinc-950 font-semibold py-4 rounded-xl hover:bg-zinc-200 transition-colors flex items-center justify-center gap-2">
-                                Solicitar Análisis <i class="ph-bold ph-paper-plane-tilt"></i>
-                            </button>
-                        </form>
+                    <div class="relative" aria-hidden="true">
+                        <svg viewBox="0 0 320 170" class="w-full max-w-md ml-auto" data-speed="0.08">
+                            <g id="pared-home"></g>
+                        </svg>
+                        <span class="absolute right-0 -bottom-2 btn btn-primary !py-3 !px-6 group-hover:scale-105">Ver Nexo Retail <i class="ph-bold ph-arrow-right arrow"></i></span>
                     </div>
-
                 </div>
-            </div>
-        </div>
-    </section>
-
-    <footer id="contacto" class="border-t border-zinc-800/50 bg-background pt-16 pb-32 relative">
-        <div class="max-w-7xl mx-auto px-6">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-8 mb-12">
-                <div class="flex items-center gap-2">
-                    <i class="ph-fill ph-hexagon text-2xl text-cyan-400"></i>
-                    <span class="text-xl font-bold tracking-tighter text-white">Core<span class="text-violet-500">X</span></span>
-                </div>
-                <div class="flex gap-6">
-                    <p><a href="{% url 'terminos_condiciones' %}" target="_blank" class="text-zinc-400 hover:text-cyan-400">Términos y Condiciones</a></p>
-                    <a href="#" class="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-cyan-400 hover:border-cyan-500/50 transition-all"><i class="ph-fill ph-twitter-logo"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-cyan-400 hover:border-cyan-500/50 transition-all"><i class="ph-fill ph-github-logo"></i></a>
-                    <a href="#" class="w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-cyan-400 hover:border-cyan-500/50 transition-all"><i class="ph-fill ph-linkedin-logo"></i></a>
-                </div>
-            </div>
-            
-            <div class="text-center text-sm text-zinc-600 border-t border-zinc-800/50 pt-8">
-                &copy; 2026 CoreX Software Solutions. Todos los derechos reservados.
-            </div>
-        </div>
-
-        <!-- Sticky Bottom CTA -->
-        <div id="ingresar" class="absolute bottom-10 left-1/2 -translate-x-1/2 z-50">
-            <a href="{% url 'login' %}" class="btn-ingresar bg-zinc-950 border border-cyan-500/50 text-cyan-300 px-12 py-4 rounded-full font-bold text-lg tracking-wide flex items-center gap-3 backdrop-blur-md transition-all">
-                <i class="ph-bold ph-sign-in text-xl"></i> Ingresar al Sistema
             </a>
         </div>
-    </footer>
+    </div>
+</section>
 
-</body>
-</html>
+<!-- PORTAL -->
+<section id="portal" class="relative py-24 md:py-32 overflow-hidden">
+    <div class="max-w-7xl mx-auto px-5 grid lg:grid-cols-2 gap-16 items-center">
+        <div>
+            <p class="eyebrow mb-4" data-rv="up">Tu portal CoreX</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx mb-6" data-split>Todos tus sistemas, <span class="grad-text">en un solo lugar.</span></h2>
+            <p class="tx-2 text-lg mb-10" data-rv="up">Contratás online, te creamos el sistema con tu dirección y desde tu portal ves el uso, tus facturas y el soporte de todo lo que tenés con CoreX.</p>
+            <div class="space-y-4" data-stagger>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-lightning"></i></span><div><p class="font-bold tx">Alta en minutos</p><p class="text-sm tx-2">Elegís el plan y el sistema queda listo, con tu usuario de administrador.</p></div></div>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-chart-bar"></i></span><div><p class="font-bold tx">Uso y métricas</p><p class="text-sm tx-2">Ventas, comprobantes y usuarios de cada sistema, día a día.</p></div></div>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-headset"></i></span><div><p class="font-bold tx">Soporte y facturación</p><p class="text-sm tx-2">Tus facturas, tu suscripción y tus consultas, todo junto.</p></div></div>
+            </div>
+        </div>
+        <div class="relative" aria-hidden="true">
+            <div class="card card-solid rounded-[2rem] p-6" data-tilt="7" data-rv="zoom">
+                <div class="flex items-center gap-2 mb-5"><span class="w-3 h-3 rounded-full bg-soft border ln"></span><span class="w-3 h-3 rounded-full bg-soft border ln"></span><span class="w-3 h-3 rounded-full bg-soft border ln"></span><span class="ml-3 text-[11px] tx-3 mock-soft rounded-md px-3 py-1">corexit.tech / Mi portal</span></div>
+                <div class="grid grid-cols-3 gap-3 mb-5">
+                    <div class="mock-soft rounded-xl p-3" style="--a1: 6 182 212;"><p class="text-[10px] tx-3">FacturAR</p><p class="font-bold tx">412</p><p class="text-[10px] tx-a">comprobantes</p></div>
+                    <div class="mock-soft rounded-xl p-3" style="--a1: 99 102 241;"><p class="text-[10px] tx-3">GestionAR</p><p class="font-bold tx">1.248</p><p class="text-[10px] tx-a">ventas</p></div>
+                    <div class="mock-soft rounded-xl p-3" style="--a1: 245 158 11;"><p class="text-[10px] tx-3">Nexo Retail</p><p class="font-bold tx">23</p><p class="text-[10px] tx-a">presupuestos</p></div>
+                </div>
+                <div class="flex items-end gap-2 h-36" data-stagger>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:35%" data-rv="up"></div>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:55%" data-rv="up"></div>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:42%" data-rv="up"></div>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:70%" data-rv="up"></div>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:62%" data-rv="up"></div>
+                    <div class="mock-bar hi flex-1 rounded-t-lg" style="height:92%" data-rv="up"></div>
+                    <div class="mock-bar flex-1 rounded-t-lg" style="height:48%" data-rv="up"></div>
+                </div>
+                <p class="text-[10px] tx-3 mt-4">Datos de ejemplo.</p>
+            </div>
+            <div class="absolute -left-8 -bottom-8 card card-solid rounded-2xl px-4 py-3 flex items-center gap-3" data-speed="0.12"><i class="ph-fill ph-check-circle text-2xl" style="color: rgb(16 185 129)"></i><div><p class="text-sm font-bold tx">Pago acreditado</p><p class="text-[11px] tx-3">Suscripción al día</p></div></div>
+            <div class="absolute -right-6 -top-8 card card-solid rounded-2xl px-4 py-3 flex items-center gap-2" data-speed="0.2"><span class="dot-live"></span><span class="text-xs font-semibold tx-2">3 sistemas activos</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- A MEDIDA -->
+<section id="a-medida" class="py-24 md:py-32">
+    <div class="max-w-7xl mx-auto px-5">
+        <div class="card rounded-[2.5rem] overflow-hidden" data-rv="flip">
+            <div class="grid lg:grid-cols-2">
+                <div class="p-10 md:p-16 border-b lg:border-b-0 lg:border-r ln relative overflow-hidden">
+                    <div class="absolute -left-20 -top-20 w-72 h-72 rounded-full blur-3xl opacity-40" style="background: rgb(var(--a2) / .35)" data-speed="0.2" aria-hidden="true"></div>
+                    <div class="relative">
+                        <span class="icon-box mb-8" style="--a1: 139 92 246;"><i class="ph-fill ph-cpu"></i></span>
+                        <h2 class="display text-4xl md:text-5xl font-bold tx mb-6" data-split>Sistemas <span class="grad-text">a medida.</span></h2>
+                        <p class="tx-2 text-lg mb-10 leading-relaxed" data-rv="up">Diseñamos software que se adapta a la lógica de tu negocio, desde arquitecturas en la nube hasta integraciones complejas.</p>
+                        <div class="space-y-4 tx" data-stagger>
+                            <p class="flex items-center gap-4" data-rv="left"><i class="ph-fill ph-device-mobile text-2xl tx-a"></i> Apps web y móviles</p>
+                            <p class="flex items-center gap-4" data-rv="left"><i class="ph-fill ph-plugs-connected text-2xl tx-a"></i> Integraciones API</p>
+                            <p class="flex items-center gap-4" data-rv="left"><i class="ph-fill ph-cloud-arrow-up text-2xl tx-a"></i> Arquitectura cloud</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-10 md:p-16 bg-soft">
+                    <form onsubmit="event.preventDefault();" class="space-y-6" data-stagger>
+                        <label class="block space-y-2" data-rv="up">
+                            <span class="text-sm font-semibold tx-2">Nombre o empresa</span>
+                            <input type="text" class="w-full rounded-xl px-4 py-3.5 bg-2 border ln tx outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-400/20 transition" placeholder="Ej. Acme" required>
+                        </label>
+                        <label class="block space-y-2" data-rv="up">
+                            <span class="text-sm font-semibold tx-2">Email</span>
+                            <input type="email" class="w-full rounded-xl px-4 py-3.5 bg-2 border ln tx outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-400/20 transition" placeholder="hola@empresa.com" required>
+                        </label>
+                        <label class="block space-y-2" data-rv="up">
+                            <span class="text-sm font-semibold tx-2">¿Qué necesitás construir?</span>
+                            <textarea rows="4" class="w-full rounded-xl px-4 py-3.5 bg-2 border ln tx outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-400/20 transition resize-none" placeholder="Contanos brevemente qué tiene que hacer el sistema..." required></textarea>
+                        </label>
+                        <button type="submit" class="btn btn-dark w-full" data-rv="up">Solicitar análisis <i class="ph-bold ph-paper-plane-tilt arrow"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section id="contacto" class="relative py-28 md:py-40 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam opacity-70"></div></div>
+    <div class="relative max-w-4xl mx-auto px-5 text-center">
+        <h2 class="display text-5xl md:text-7xl font-bold tx mb-6" data-split>¿Ya sos cliente? <span class="grad-text">Entrá a tu portal.</span></h2>
+        <p class="text-xl tx-2 mb-10" data-rv="up">Tus sistemas, tus métricas y tu soporte te esperan.</p>
+        <a href="{% url 'login' %}" class="btn btn-primary !px-12 !py-5 !text-lg" data-magnetic data-rv="zoom"><i class="ph-bold ph-sign-in"></i> Ingresar al sistema</a>
+    </div>
+</section>
+{% endblock %}
+
+{% block footer_brand %}<i class="ph-fill ph-hexagon text-2xl tx-a"></i><span class="display text-xl font-bold tx">Core<span class="grad-text">X</span></span>{% endblock %}
+{% block footer_text %}Sistemas en la nube para empresas argentinas, listos para usar o hechos a medida.{% endblock %}
+{% block footer_cols %}
+<div>
+    <p class="font-bold tx mb-4">Empresa</p>
+    <div class="flex flex-col gap-3 tx-2">
+        <a href="#a-medida" class="nav-link w-fit">Desarrollo a medida</a>
+        <a href="#portal" class="nav-link w-fit">Portal de clientes</a>
+        <a href="{% url 'login' %}" class="nav-link w-fit">Ingresar</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Pared que se levanta en la tarjeta de Nexo Retail */
+(function () {
+    const g = document.getElementById('pared-home'); if (!g) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const filas = 9, cols = 9, w = 30, h = 14, x0 = 20, y0 = 150;
+    for (let f = 0; f < filas; f++) {
+        for (let c = 0; c < cols + (f % 2); c++) {
+            const x = x0 + c * (w + 2) - (f % 2) * (w / 2), y = y0 - (f + 1) * (h + 2);
+            if (x < x0 - 1 || x + w > x0 + cols * (w + 2)) continue;
+            const px = x0 + 3 * (w + 2), pw2 = 2 * w + 2;
+            if (f < 6 && x + w > px - 1 && x < px + pw2 + 1) continue;  // hueco de la puerta
+            const r = document.createElementNS(NS, 'rect');
+            r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h); r.setAttribute('rx', 2);
+            r.setAttribute('fill', f % 3 === 0 ? '#d97706' : (c % 2 ? '#ea580c' : '#f59e0b'));
+            r.setAttribute('opacity', '.9');
+            r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
+            r.setAttribute('data-rv', 'down'); r.style.setProperty('--i', f * 2 + c * .3);
+            g.appendChild(r);
+        }
+    }
+    const p = document.createElementNS(NS, 'rect');
+    p.setAttribute('x', x0 + 3 * (w + 2)); p.setAttribute('y', y0 - 6 * (h + 2)); p.setAttribute('width', 2 * w + 2); p.setAttribute('height', 6 * (h + 2) - 2);
+    p.setAttribute('rx', 2); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#fbbf24'); p.setAttribute('stroke-width', 2);
+    g.appendChild(p);
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { g.querySelectorAll('[data-rv]').forEach(r => r.classList.add('in')); io.disconnect(); } }), { threshold: .3 });
+    io.observe(g);
+})();
+</script>
+{% endblock %}
