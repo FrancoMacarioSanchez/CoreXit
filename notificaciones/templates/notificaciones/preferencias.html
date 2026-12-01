@@ -1,0 +1,146 @@
+{% extends base %}
+{% block title %}Notificaciones · CoreX{% endblock %}
+{% block header_title %}Notificaciones{% endblock %}
+{% block content %}
+<div class="grid gap-6 lg:grid-cols-5">
+    <div class="lg:col-span-3 space-y-6">
+
+        <section class="card card-pad" id="push-panel">
+            <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-violet-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-violet-500/20">
+                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2c0 .53-.21 1.04-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h2 class="card-title">Este dispositivo</h2>
+                    <p class="muted text-sm mt-1" id="push-texto">Revisando…</p>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <button type="button" class="btn btn-primary" id="push-activar" hidden>Activar notificaciones</button>
+                        <button type="button" class="btn btn-ghost" id="push-probar" hidden>Mandar una de prueba</button>
+                        <button type="button" class="btn btn-ghost" id="push-desactivar" hidden>Desactivar en este dispositivo</button>
+                        <button type="button" class="btn btn-ghost" id="push-instalar" hidden>
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            Instalar la app
+                        </button>
+                    </div>
+                    <p class="text-sm mt-3 hidden" id="push-msg"></p>
+                </div>
+            </div>
+
+            <div id="push-ios" hidden class="mt-6 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5">
+                <p class="font-bold text-sm">En iPhone o iPad, primero instalá CoreX</p>
+                <p class="muted text-sm mt-1">Apple solo permite notificaciones a las apps agregadas a la pantalla de inicio (iOS 16.4 o más nuevo).</p>
+                <ol class="mt-4 space-y-3 text-sm">
+                    <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+                        <span>Abrí esta página en <b>Safari</b> y tocá <b>Compartir</b>
+                        <svg class="inline w-4 h-4 -mt-1 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12l-4 4m4-4l4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></span></li>
+                    <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+                        <span>Elegí <b>Agregar a inicio</b> y confirmá.</span></li>
+                    <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+                        <span>Abrí <b>CoreX</b> desde el ícono nuevo, entrá a Notificaciones y tocá <b>Activar</b>.</span></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="card card-pad">
+            <h2 class="card-title">Qué querés que te avisemos</h2>
+            <p class="muted text-sm mt-1">Vale para todos tus dispositivos.</p>
+            <form method="post" id="prefs" class="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                {% csrf_token %}
+                {% for c in categorias %}
+                    <label class="flex items-center justify-between gap-4 py-4 cursor-pointer">
+                        <span>
+                            <span class="block font-semibold text-sm">{{ c.nombre }}</span>
+                            <span class="block muted text-xs mt-0.5">{{ c.detalle }}</span>
+                        </span>
+                        <span class="relative inline-flex shrink-0">
+                            <input type="checkbox" name="{{ c.clave }}" value="1" class="peer sr-only" {% if c.activa %}checked{% endif %}>
+                            <span class="w-12 h-7 rounded-full bg-slate-300 dark:bg-slate-700 peer-checked:bg-emerald-500 transition-colors"></span>
+                            <span class="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+                        </span>
+                    </label>
+                {% endfor %}
+                <noscript><button class="btn btn-primary mt-4">Guardar</button></noscript>
+            </form>
+        </section>
+    </div>
+
+    <aside class="lg:col-span-2">
+        <section class="card card-pad">
+            <h2 class="card-title">Dispositivos activados</h2>
+            {% if dispositivos %}
+                <ul class="mt-4 space-y-3" id="dispositivos">
+                    {% for d in dispositivos %}
+                        <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-3" data-endpoint="{{ d.endpoint }}">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold truncate">{{ d.dispositivo|truncatechars:60|default:"Dispositivo" }} <span class="badge badge-ok ml-1" data-este hidden>Este</span></p>
+                                <p class="muted text-xs">Desde {{ d.creada|date:"j M Y" }}{% if d.ultimo_envio %} · último aviso {{ d.ultimo_envio|timesince }}{% endif %}</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-danger" data-quitar="{{ d.pk }}" title="Quitar">Quitar</button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted text-sm mt-3">Todavía no activaste ningún dispositivo.</p>
+            {% endif %}
+            {% if not configurado %}
+                <p class="mt-4 text-xs text-amber-600 dark:text-amber-400">Falta configurar las claves VAPID en el servidor.</p>
+            {% endif %}
+        </section>
+    </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const $ = s => document.querySelector(s);
+    const msg = (t, ok) => { const m = $('#push-msg'); m.textContent = t; m.className = 'text-sm mt-3 ' + (ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'); };
+    const TEXTOS = {
+        'activas': 'Las notificaciones están activas en este dispositivo.',
+        'apagadas': 'Activalas para enterarte al instante de mails nuevos y novedades de soporte.',
+        'bloqueadas': 'Bloqueaste las notificaciones para este sitio. Habilitalas desde la configuración del navegador (ícono del candado junto a la dirección).',
+        'instalar-ios': 'Para recibir notificaciones en iPhone tenés que instalar la app (pasos abajo).',
+        'sin-configurar': 'El servidor todavía no tiene configuradas las notificaciones.',
+        'sin-soporte': 'Este navegador no admite notificaciones push.',
+    };
+    function pintar(d) {
+        $('#push-texto').textContent = TEXTOS[d.estado] || '';
+        $('#push-activar').hidden = d.estado !== 'apagadas';
+        $('#push-probar').hidden = $('#push-desactivar').hidden = d.estado !== 'activas';
+        $('#push-instalar').hidden = !d.puedeInstalar;
+        $('#push-ios').hidden = !(d.esIOS && !d.instalada);
+        window.CorexPush && CorexPush.endpointActual().then(ep => {
+            document.querySelectorAll('#dispositivos [data-endpoint]').forEach(li => { li.querySelector('[data-este]').hidden = li.dataset.endpoint !== ep; });
+        });
+    }
+    document.addEventListener('corex-push', e => pintar(e.detail));
+    async function accion(btn, fn, ok) {
+        btn.disabled = true;
+        try { const r = await fn(); if (ok) msg(typeof ok === 'function' ? ok(r) : ok, true); return r; }
+        catch (err) { msg(err.message, false); }
+        finally { btn.disabled = false; }
+    }
+    $('#push-activar').onclick = e => accion(e.currentTarget, () => CorexPush.activar(), 'Listo, te mandamos una de prueba.')
+        .then(r => r && CorexPush.probar().then(() => setTimeout(() => location.reload(), 1200)).catch(() => {}));
+    $('#push-probar').onclick = e => accion(e.currentTarget, () => CorexPush.probar(), r => `Enviada a ${r.entregadas} de ${r.total} dispositivo(s).`);
+    $('#push-desactivar').onclick = e => accion(e.currentTarget, () => CorexPush.desactivar(), 'Desactivadas en este dispositivo.').then(() => setTimeout(() => location.reload(), 800));
+    $('#push-instalar').onclick = e => accion(e.currentTarget, () => CorexPush.instalar());
+    document.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => {
+        const li = b.closest('li');
+        if (window.CorexPush && li.dataset.endpoint === await CorexPush.endpointActual()) {
+            await CorexPush.desactivar(); location.reload(); return;
+        }
+        await fetch('{% url "notificaciones:desuscribir" %}', { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' }, body: JSON.stringify({ id: Number(b.dataset.quitar) }) });
+        li.remove();
+        CorexPush && CorexPush.refrescar();
+    });
+    // Las preferencias se guardan solas
+    $('#prefs').addEventListener('change', () => {
+        fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'x-requested-with': 'fetch' }, body: new FormData($('#prefs')) })
+            .then(r => msg(r.ok ? 'Preferencias guardadas.' : 'No se pudieron guardar.', r.ok));
+    });
+    if (!window.CorexPush) pintar({ estado: 'sin-soporte' });
+})();
+</script>
+{% endblock %}

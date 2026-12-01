@@ -254,6 +254,30 @@ class ImapBackend:
     def no_leidos(self):
         return self._status('INBOX')[1]
 
+    def nuevos(self, desde_uid, maximo=10):
+        """
+        Mensajes sin leer de Recibidos con UID mayor a `desde_uid` (para avisar por push).
+        Devuelve (ultimo_uid, [resumen, ...]) con los más nuevos primero.
+        """
+        self._seleccionar('INBOX', True)
+        c = self._c()
+        todos = sorted(int(u) for u in (self._ok(c.uid('SEARCH', None, 'ALL'))[0] or b'').split())
+        ultimo = todos[-1] if todos else 0
+        nuevos = [u for u in todos if u > int(desde_uid or 0)]
+        if not nuevos:
+            return max(ultimo, int(desde_uid or 0)), []
+        no_vistos = {int(u) for u in (self._ok(c.uid('SEARCH', None, 'UNSEEN'))[0] or b'').split()}
+        tramo = [u for u in nuevos if u in no_vistos][-maximo:]
+        filas = []
+        if tramo:
+            data = self._ok(c.uid('FETCH', ','.join(map(str, tramo)), PEDIDO_FILA), 'los mensajes nuevos')
+            for m in _parsear_fetch(data):
+                r = mime.resumen(m['body'])
+                r['uid'] = m['uid']
+                filas.append(r)
+        filas.sort(key=lambda r: r['uid'], reverse=True)
+        return ultimo, filas
+
     # ------------------------------------------------------------ mensajes
     def listar(self, carpeta, pagina=1, q=''):
         nombre, criterio = self._resolver(carpeta)

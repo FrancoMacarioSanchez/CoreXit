@@ -8,6 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>Correo · CoreX</title>
+    {% include "notificaciones/_pwa_head.html" %}
     <script>(function () { var d = document.documentElement; try { d.dataset.tema = localStorage.getItem('correo-tema') || 'auto'; } catch (e) {} d.dataset.sistema = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; })();</script>
     <link rel="stylesheet" href="{% static 'correo/correo.css' %}">
 </head>

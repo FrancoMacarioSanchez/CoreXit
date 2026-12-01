@@ -10,6 +10,8 @@ class Casilla(models.Model):
     firma = models.TextField(blank=True)
     activa = models.BooleanField(default=True)
     creada = models.DateTimeField(auto_now_add=True)
+    ultimo_uid_notificado = models.PositiveBigIntegerField(null=True, blank=True, editable=False,
+                                                           help_text='Último mail de Recibidos avisado por push')
 
     class Meta:
         ordering = ['direccion']

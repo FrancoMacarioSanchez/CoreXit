@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'monitoreo',  # métricas del servidor y actividad del staff
     'igportal',   # portal de Instagram
     'correo',     # casillas de correo @corexit.tech del equipo
+    'notificaciones',  # PWA + notificaciones push
 ]
 
 MIDDLEWARE = [
@@ -87,6 +88,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'dashboard.context_processors.roles',
+                'notificaciones.context_processors.pwa',
             ],
         },
     },
@@ -179,3 +181,9 @@ CORREO_MASTER_PASSWORD = env('CORREO_MASTER_PASSWORD', '')
 CORREO_TLS_VERIFICAR = env_bool('CORREO_TLS_VERIFICAR', False)
 CORREO_CUENTAS_ARCHIVO = env('CORREO_CUENTAS_ARCHIVO', '')
 CORREO_HOST_PUBLICO = env('CORREO_HOST_PUBLICO', 'mail.corexit.tech')
+
+# ── Notificaciones push (PWA) ─────────────────────────────────────────────────
+# Claves: python manage.py notificaciones_vapid
+WEBPUSH_VAPID_PUBLIC = env('WEBPUSH_VAPID_PUBLIC', '')
+WEBPUSH_VAPID_PRIVATE = env('WEBPUSH_VAPID_PRIVATE', '')
+WEBPUSH_CONTACTO = env('WEBPUSH_CONTACTO', 'mailto:postmaster@corexit.tech')

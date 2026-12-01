@@ -2,6 +2,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path
+
+from notificaciones import views as notificaciones_views
 from django.views.generic import RedirectView
 
 from dashboard import views as dashboard_views
@@ -29,6 +31,10 @@ urlpatterns = [
     path('dev/', include('devpanel.urls')),      # desarrolladores
     path('instagram/', include('igportal.urls')),  # portal de Instagram (staff)
     path('correo/', include('correo.urls')),      # correo del equipo
+    path('notificaciones/', include('notificaciones.urls')),
+    path('manifest.webmanifest', notificaciones_views.manifest, name='pwa_manifest'),
+    path('sw.js', notificaciones_views.service_worker, name='pwa_sw'),
+    path('offline/', notificaciones_views.offline, name='pwa_offline'),
 
     # API para que los SaaS empujen métricas / estados
     path('api/v1/', include('dashboard.api_urls')),

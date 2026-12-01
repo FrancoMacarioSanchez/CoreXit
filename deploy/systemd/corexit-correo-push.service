@@ -1,0 +1,18 @@
+# Avisos push de mails nuevos para el Hub de CoreX.
+# Instalar: ver notificaciones/README.md (ajusta User y la ruta del venv a las de corexit-web).
+[Unit]
+Description=CoreX Hub - notificaciones push de correo
+After=network-online.target corexit-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/corexit/web/app
+EnvironmentFile=/opt/corexit/web/.env
+ExecStart=/opt/corexit/web/venv/bin/python manage.py correo_notificar --loop 30
+Restart=always
+RestartSec=10
+User=deploy
+
+[Install]
+WantedBy=multi-user.target

@@ -113,6 +113,17 @@ class MemoriaBackend:
     def no_leidos(self):
         return sum('\\Seen' not in m['flags'] for m in self.b['carpetas']['inbox'])
 
+    def nuevos(self, desde_uid, maximo=10):
+        inbox = self.b['carpetas']['inbox']
+        ultimo = max([m['uid'] for m in inbox] + [int(desde_uid or 0)])
+        filas = []
+        for m in sorted(inbox, key=lambda m: m['uid'], reverse=True):
+            if m['uid'] > int(desde_uid or 0) and '\\Seen' not in m['flags']:
+                r = mime.resumen(m['raw'][:12288])
+                r['uid'] = m['uid']
+                filas.append(r)
+        return ultimo, filas[:maximo]
+
     def listar(self, carpeta, pagina=1, q=''):
         lista = sorted(self._lista(carpeta), key=lambda m: m['uid'], reverse=True)
         if q:

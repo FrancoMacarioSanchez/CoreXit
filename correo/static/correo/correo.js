@@ -132,6 +132,7 @@
         if (S.noLeidos !== null && n > S.noLeidos && S.carpeta === 'inbox' && !S.q && S.pagina === 1) nuevosMensajes();
         S.noLeidos = n;
         document.title = (n ? `(${n}) ` : '') + 'Correo · CoreX';
+        if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
         estadoInferior();
     }
     $('#app').addEventListener('click', e => {

@@ -4,3 +4,4 @@ psycopg[binary]==3.3.6
 sqlparse==0.6.0
 tzdata==2026.4
 psutil>=6.0
+cryptography>=42

@@ -1,0 +1,9 @@
+{% load static %}<link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="{% static 'notificaciones/apple-touch-icon.png' %}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="CoreX">
+    <meta name="application-name" content="CoreX">
+    <meta name="corex-vapid" content="{{ corex_vapid_publica }}">
+    <meta name="corex-csrf" content="{{ csrf_token }}">
+    <script src="{% static 'notificaciones/pwa.js' %}" defer></script>
