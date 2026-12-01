@@ -1,0 +1,56 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Casillas del equipo · CoreX</title>
+    <script>(function () { var d = document.documentElement; try { d.dataset.tema = localStorage.getItem('correo-tema') || 'auto'; } catch (e) {} d.dataset.sistema = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; })();</script>
+    <link rel="stylesheet" href="{% static 'correo/correo.css' %}">
+</head>
+<body class="pagina">
+<main>
+    <a class="txt-btn" href="{% url 'correo:app' %}" style="margin-left:10px"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Correo</a>
+    <h1 class="titulo-grande">Casillas del equipo</h1>
+
+    {% for m in messages %}<div class="msg {% if m.tags == 'error' %}error{% endif %}">{{ m }}</div>{% endfor %}
+    {% if not archivo_ok %}<div class="msg error">Falta configurar <b>CORREO_CUENTAS_ARCHIVO</b> en el .env del Hub: sin eso no se pueden crear casillas en el servidor.</div>{% endif %}
+
+    <p class="grupo-titulo">Nueva casilla</p>
+    {% if sin_casilla %}
+    <form method="post" class="grupo">
+        {% csrf_token %}<input type="hidden" name="op" value="crear">
+        <label class="campo"><span>Persona</span>
+            <select name="usuario" required>{% for u in sin_casilla %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.username }})</option>{% endfor %}</select>
+        </label>
+        <label class="campo"><span>Dirección</span><input name="local" required pattern="[a-zA-Z0-9][a-zA-Z0-9._-]*" placeholder="nombre">
+            {% if dominios|length > 1 %}<select name="dominio" style="flex:none;text-align:left">{% for d in dominios %}<option>{{ d }}</option>{% endfor %}</select>{% else %}<span>@{{ dominios.0 }}</span><input type="hidden" name="dominio" value="{{ dominios.0 }}">{% endif %}
+        </label>
+        <label class="campo"><span>Nombre visible</span><input name="nombre" placeholder="Opcional"></label>
+        <button class="boton-ios" style="width:calc(100% - 32px);margin:12px 16px">Crear casilla</button>
+    </form>
+    <p class="nota">Se genera una contraseña para usar el correo en el celular. Se muestra una sola vez.</p>
+    {% else %}
+    <div class="grupo"><div class="campo"><span>Todo el equipo (staff) ya tiene casilla.</span></div></div>
+    {% endif %}
+
+    <p class="grupo-titulo">Casillas</p>
+    <div class="grupo">
+        {% for c in casillas %}
+        <div class="fila-cas">
+            <div><b>{{ c.direccion }}</b><small>{{ c.nombre }} · {{ c.usuario.username }}</small></div>
+            <span class="pill {% if c.activa %}ok{% endif %}">{% if c.activa %}Activa{% else %}Inactiva{% endif %}</span>
+            <form method="post">{% csrf_token %}<input type="hidden" name="casilla" value="{{ c.pk }}">
+                {% if c.activa %}
+                <button class="txt-btn" name="op" value="password" title="Generar contraseña nueva">Clave</button>
+                <button class="txt-btn rojo" name="op" value="desactivar" onclick="return confirm('¿Desactivar {{ c.direccion }}? No va a poder entrar ni recibir mails; lo guardado queda en el servidor.')">Desactivar</button>
+                {% else %}
+                <button class="txt-btn" name="op" value="reactivar">Reactivar</button>
+                {% endif %}
+            </form>
+        </div>
+        {% empty %}
+        <div class="campo"><span>Todavía no hay casillas.</span></div>
+        {% endfor %}
+    </div>
+</main>
+</body>
+</html>

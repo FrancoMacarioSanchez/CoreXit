@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'landing',
     'monitoreo',  # métricas del servidor y actividad del staff
     'igportal',   # portal de Instagram
+    'correo',     # casillas de correo @corexit.tech del equipo
 ]
 
 MIDDLEWARE = [
@@ -161,3 +162,20 @@ LOGGING = {
         'corex': {'handlers': ['console'], 'level': env('COREX_LOG_LEVEL', 'INFO')},
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Correo del equipo (app «correo»). Servidor: docker-mailserver en el VPS.
+# Ver correo/SERVIDOR.md
+# ---------------------------------------------------------------------------
+CORREO_BACKEND = env('CORREO_BACKEND', 'correo.backends.imap.ImapBackend')
+CORREO_DOMINIOS = env_list('CORREO_DOMINIOS', 'corexit.tech')
+CORREO_IMAP_HOST = env('CORREO_IMAP_HOST', '127.0.0.1')
+CORREO_IMAP_PORT = int(env('CORREO_IMAP_PORT', '993'))
+CORREO_SMTP_HOST = env('CORREO_SMTP_HOST', '127.0.0.1')
+CORREO_SMTP_PORT = int(env('CORREO_SMTP_PORT', '587'))
+CORREO_MASTER_USER = env('CORREO_MASTER_USER', 'hub')
+CORREO_MASTER_PASSWORD = env('CORREO_MASTER_PASSWORD', '')
+CORREO_TLS_VERIFICAR = env_bool('CORREO_TLS_VERIFICAR', False)
+CORREO_CUENTAS_ARCHIVO = env('CORREO_CUENTAS_ARCHIVO', '')
+CORREO_HOST_PUBLICO = env('CORREO_HOST_PUBLICO', 'mail.corexit.tech')

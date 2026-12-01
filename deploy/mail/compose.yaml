@@ -1,0 +1,28 @@
+# Servidor de correo de CoreX (docker-mailserver). Ver correo/SERVIDOR.md del Hub.
+# Se instala en /opt/mail:  sudo docker compose -f /opt/mail/compose.yaml up -d
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:15
+    container_name: mailserver
+    hostname: mail.corexit.tech
+    env_file: mailserver.env
+    ports:
+      - "25:25"     # recepción de mails de otros servidores
+      - "465:465"   # envío desde el celular (SSL)
+      - "587:587"   # envío desde el celular y desde el Hub (STARTTLS)
+      - "993:993"   # lectura IMAP (celular y Hub)
+    volumes:
+      - ./docker-data/dms/mail-data/:/var/mail/
+      - ./docker-data/dms/mail-state/:/var/mail-state/
+      - ./docker-data/dms/mail-logs/:/var/log/mail/
+      - ./docker-data/dms/config/:/tmp/docker-mailserver/
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro   # certificado *.corexit.tech que ya usa Nginx
+    cap_add:
+      - NET_ADMIN   # para Fail2Ban
+    restart: always
+    stop_grace_period: 1m
+    healthcheck:
+      test: "ss --listening --tcp | grep -P 'LISTEN.+:smtp' || exit 1"
+      timeout: 3s
+      retries: 0

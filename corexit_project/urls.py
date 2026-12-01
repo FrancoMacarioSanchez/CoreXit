@@ -28,6 +28,7 @@ urlpatterns = [
     path('dev/monitoreo/', include('monitoreo.urls')),  # métricas del servidor y actividad (antes que dev/)
     path('dev/', include('devpanel.urls')),      # desarrolladores
     path('instagram/', include('igportal.urls')),  # portal de Instagram (staff)
+    path('correo/', include('correo.urls')),      # correo del equipo
 
     # API para que los SaaS empujen métricas / estados
     path('api/v1/', include('dashboard.api_urls')),

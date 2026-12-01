@@ -1,0 +1,18 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Correo · CoreX</title>
+    <script>(function () { var d = document.documentElement; try { d.dataset.tema = localStorage.getItem('correo-tema') || 'auto'; } catch (e) {} d.dataset.sistema = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; })();</script>
+    <link rel="stylesheet" href="{% static 'correo/correo.css' %}">
+</head>
+<body class="pagina">
+<div class="vacio-grande">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <h1>Todavía no tenés casilla</h1>
+    <p>Pedile a un administrador de CoreX que te cree tu dirección @corexit.tech. Cuando esté lista, vas a ver tu correo acá.</p>
+    {% if es_admin %}<a class="boton-ios" style="display:inline-grid;place-items:center;padding:0 22px" href="{% url 'correo:administrar' %}">Crear casillas</a>{% endif %}
+    <p style="margin-top:22px"><a href="/staff/">Volver al Hub</a></p>
+</div>
+</body>
+</html>
