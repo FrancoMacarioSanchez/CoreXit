@@ -11,7 +11,11 @@ from .servicio import notificar, notificar_staff
 
 
 def _cliente(ticket):
-    return ticket.cliente.nombre_visible if ticket.cliente else 'Interno'
+    if ticket.cliente_id:
+        return ticket.cliente.nombre_visible
+    if ticket.tenant_id:
+        return ticket.tenant.servicio.nombre
+    return 'Interno'
 
 
 @receiver(post_save, sender=Ticket)

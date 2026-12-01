@@ -110,6 +110,23 @@ class ApiIngestaTests(Base):
         self.assertEqual(r.status_code, 422)
         self.assertFalse(self.tenant.metricas.exists())
 
+    def test_saas_abre_ticket_idempotente(self):
+        cuerpo = {'referencia': 'RB-7K2Q9X', 'asunto': 'Baja de suscripción', 'descripcion': 'Quiero dar de baja',
+                  'prioridad': 'alta', 'categoria': 'baja', 'email': 'lu@x.com', 'tenant': 'gestt'}
+        r = self.client.post('/api/v1/tickets/', json.dumps(cuerpo), content_type='application/json',
+                             HTTP_AUTHORIZATION=f'Bearer {self.servicio.ingest_token}')
+        self.assertEqual(r.status_code, 201)
+        t = Ticket.objects.get(pk=r.json()['ticket'])
+        self.assertEqual(t.asunto, '[GestionAR · RB-7K2Q9X] Baja de suscripción')
+        self.assertEqual((t.prioridad, t.tipo, t.tenant, t.cliente), ('alta', 'soporte', self.tenant, self.cliente))
+        self.assertIn('lu@x.com', t.descripcion)
+        r = self.client.post('/api/v1/tickets/', json.dumps(cuerpo), content_type='application/json',
+                             HTTP_AUTHORIZATION=f'Bearer {self.servicio.ingest_token}')
+        self.assertEqual(r.json(), {'ok': True, 'ticket': t.pk, 'nuevo': False})
+        self.assertEqual(Ticket.objects.count(), 1)
+        self.assertEqual(self.client.post('/api/v1/tickets/', '{}', content_type='application/json',
+                                          HTTP_AUTHORIZATION='Bearer malo').status_code, 401)
+
 
 class PortalTests(Base):
     def test_cliente_no_ve_servicio_ajeno(self):

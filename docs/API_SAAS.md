@@ -108,6 +108,15 @@ Estados: `pendiente`, `aprovisionando`, `activo`, `suspendido`, `error` (con `"e
 **Alta desde el SaaS** (apps de consumo donde la gente se registra sola, como Rumbo): si el tenant no existe en el Hub y
 el cuerpo trae `"alta": true` (más `nombre` y `dominio`), el Hub lo registra en ese momento. Sin `alta` responde 404 como siempre.
 
+### `POST tickets/` — abrir un ticket de soporte
+```json
+{"referencia": "RB-7K2Q9X", "asunto": "Baja de suscripción", "descripcion": "Texto de la persona",
+ "prioridad": "alta", "categoria": "baja", "nombre": "Lucía", "email": "lucia@mail.com", "tenant": "<schema opcional>"}
+```
+Crea un ticket de tipo soporte en el Hub (le llega una notificación push al staff). El asunto queda como
+`[Servicio · referencia] asunto`. Es idempotente por `referencia`: si el SaaS reintenta, responde el mismo ticket
+(`{"ok": true, "ticket": 12, "nuevo": false}`). Prioridad: `baja`, `media` (por defecto), `alta`, `urgente`.
+
 - **Rumbo**: cada cuenta de usuario es un tenant (`schema_name` = `User.hub_ref`). Planes Gratis y Plus. Métricas: `viajes_activos`, `viajes_total`, `integrantes`, `almacenamiento_mb` (niveles); `viajes_creados`, `eventos_creados`, `gastos_cargados`, `vuelos_seguidos`, `consultas_vuelos` (contadores). `python manage.py corex_setup rumbo`.
 
 ---

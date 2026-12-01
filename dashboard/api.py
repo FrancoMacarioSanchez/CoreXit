@@ -9,6 +9,7 @@ Endpoints (ver docs/API_SAAS.md):
   GET  /api/v1/ping/              -> verifica el token
   POST /api/v1/metricas/          -> uno o varios snapshots diarios
   POST /api/v1/tenants/estado/    -> el SaaS informa cambios de estado de un tenant
+  POST /api/v1/tickets/           -> el SaaS abre un ticket de soporte (bajas, arrepentimientos, reclamos)
 """
 import hmac
 import json
@@ -19,7 +20,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from .models import EventoIntegracion, Servicio, Tenant
+from .models import EventoIntegracion, Servicio, Tenant, Ticket
 from .servicios.metricas import parsear_fecha, registrar_metricas
 
 MAX_ITEMS = 500
@@ -146,3 +147,39 @@ def estado_tenant(request, servicio, payload):
         tenant.contratacion.save(update_fields=['url_sistema'])
     _log(servicio, 'estado_tenant', True, json.dumps(payload, ensure_ascii=False), tenant=tenant)
     return JsonResponse({'ok': True, 'tenant': tenant.schema_name, 'estado': tenant.estado})
+
+
+@require_http_methods(['POST'])
+@api_saas
+def crear_ticket(request, servicio, payload):
+    """
+    {"referencia": "RB-7K2Q9X", "asunto": "Baja de suscripción", "descripcion": "...",
+     "prioridad": "alta", "tenant": "<schema>", "nombre": "Lucía", "email": "lucia@x.com", "categoria": "baja"}
+
+    Idempotente por "referencia": si el SaaS reintenta, devuelve el mismo ticket.
+    """
+    referencia = str(payload.get('referencia') or '').strip()[:40]
+    asunto = str(payload.get('asunto') or '').strip()
+    descripcion = str(payload.get('descripcion') or '').strip()
+    if not asunto or not descripcion:
+        return _error('Faltan "asunto" y "descripcion"', 400)
+    prioridad = payload.get('prioridad') if payload.get('prioridad') in dict(Ticket.PRIORIDADES) else 'media'
+    marca = f'[{servicio.nombre}{" · " + referencia if referencia else ""}]'
+    if referencia:
+        existente = Ticket.objects.filter(asunto__startswith=marca).first()
+        if existente:
+            return JsonResponse({'ok': True, 'ticket': existente.pk, 'nuevo': False})
+
+    tenant = None
+    if payload.get('tenant'):
+        tenant = Tenant.objects.filter(servicio=servicio, schema_name=str(payload['tenant'])).select_related('cliente').first()
+    contacto = [f'{k}: {str(payload[c])[:200]}' for k, c in (('Nombre', 'nombre'), ('Email', 'email'), ('Tipo', 'categoria'))
+                if payload.get(c)]
+    if referencia:
+        contacto.append(f'Código: {referencia}')
+    cuerpo = descripcion[:10000] + (('\n\n— Datos de la solicitud —\n' + '\n'.join(contacto)) if contacto else '')
+    ticket = Ticket.objects.create(
+        asunto=f'{marca} {asunto}'[:200], descripcion=cuerpo, prioridad=prioridad, tipo='soporte',
+        tenant=tenant, cliente=tenant.cliente if tenant and tenant.cliente_id else None)
+    _log(servicio, 'ticket', True, json.dumps({'ticket': ticket.pk, 'referencia': referencia}, ensure_ascii=False), tenant=tenant)
+    return JsonResponse({'ok': True, 'ticket': ticket.pk, 'nuevo': True}, status=201)
