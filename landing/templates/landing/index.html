@@ -81,6 +81,10 @@
             transform: translateY(-4px);
             box-shadow: 0 10px 40px -10px rgba(34, 211, 238, 0.15);
         }
+        .bento-card-amber:hover {
+            border-color: rgba(245, 158, 11, 0.4);
+            box-shadow: 0 10px 40px -10px rgba(245, 158, 11, 0.15);
+        }
         .bento-card-violet:hover {
             border-color: rgba(139, 92, 246, 0.4);
             box-shadow: 0 10px 40px -10px rgba(139, 92, 246, 0.15);
@@ -214,6 +218,33 @@
                     <a href="{% url 'gestionar' %}" class="inline-flex items-center justify-center w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-6 py-3 rounded-xl font-medium transition-colors text-white group-hover:border-violet-500/50">
                         Ver GestionAR
                     </a>
+                </div>
+
+                <!-- Nexo Retail (Span 3) -->
+                <div class="lg:col-span-3 bento-card bento-card-amber rounded-3xl p-8 md:p-12 relative overflow-hidden group">
+                    <div class="absolute top-0 left-1/3 -mt-24 w-96 h-72 bg-amber-500/10 rounded-full blur-3xl group-hover:bg-amber-500/20 transition-all duration-700"></div>
+                    <div class="relative grid md:grid-cols-[1fr_auto] gap-8 items-center">
+                        <div>
+                            <div class="flex items-center gap-4 mb-5">
+                                <div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                                    <i class="ph-fill ph-wall text-3xl text-amber-400"></i>
+                                </div>
+                                <span class="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-semibold">Nuevo</span>
+                            </div>
+                            <h3 class="text-3xl font-bold mb-4">Nexo Retail</h3>
+                            <p class="text-zinc-400 text-lg max-w-2xl leading-relaxed">
+                                El sistema para corralones y mayoristas de construcción: presupuestos, stock, envíos e informes, con un previsualizador de obra que calcula ladrillos, cemento, cal y arena, y una calculadora para tus clientes.
+                            </p>
+                            <div class="flex flex-wrap gap-3 mt-6">
+                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Cálculo de materiales</span>
+                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Informe de obra en PDF</span>
+                                <span class="px-4 py-2 rounded-lg bg-zinc-800/50 border border-zinc-700 text-sm text-zinc-300 flex items-center gap-2"><i class="ph-bold ph-check text-amber-400"></i> Envíos e informes</span>
+                            </div>
+                        </div>
+                        <a href="{% url 'nexoretail' %}" class="inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-300 text-zinc-950 px-8 py-4 rounded-xl font-semibold transition-all shadow-[0_0_20px_rgba(245,158,11,0.3)] group-hover:translate-x-1 whitespace-nowrap">
+                            Ver Nexo Retail <i class="ph-bold ph-arrow-right"></i>
+                        </a>
+                    </div>
                 </div>
 
             </div>

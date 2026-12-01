@@ -105,6 +105,11 @@ También acepta un solo item sin `items`. Respuesta:
 ```
 Estados: `pendiente`, `aprovisionando`, `activo`, `suspendido`, `error` (con `"error": "detalle"`), `baja`.
 
+**Alta desde el SaaS** (apps de consumo donde la gente se registra sola, como Rumbo): si el tenant no existe en el Hub y
+el cuerpo trae `"alta": true` (más `nombre` y `dominio`), el Hub lo registra en ese momento. Sin `alta` responde 404 como siempre.
+
+- **Rumbo**: cada cuenta de usuario es un tenant (`schema_name` = `User.hub_ref`). Planes Gratis y Plus. Métricas: `viajes_activos`, `viajes_total`, `integrantes`, `almacenamiento_mb` (niveles); `viajes_creados`, `eventos_creados`, `gastos_cargados`, `vuelos_seguidos`, `consultas_vuelos` (contadores). `python manage.py corex_setup rumbo`.
+
 ---
 
 ## 3. Métricas

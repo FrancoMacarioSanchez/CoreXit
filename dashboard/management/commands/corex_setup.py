@@ -4,6 +4,8 @@ Deja un SaaS listo en el Hub: servicio, métricas que reporta y conexión API.
     python manage.py corex_setup facturar  --api-url https://facturar.corexit.tech/corex/v1/  --api-token <token>
     python manage.py corex_setup gestionar --api-url https://gestionar.corexit.tech/corex/v1/ --api-token <token>
     python manage.py corex_setup entrenar  --api-url https://entrenar.corexit.tech/corex/v1/  --api-token <token>
+    python manage.py corex_setup rumbo     --api-url https://rumbo.corexit.tech/corex/v1/     --api-token <token>
+    python manage.py corex_setup nexoretail --api-url https://rtl.corexit.tech/corex/v1/     --api-token <token>
     python manage.py corex_setup --todos            # solo servicios + métricas, sin API
 
 Es idempotente. Los planes (y sus límites) se cargan en el admin: el NOMBRE de cada plan
@@ -72,6 +74,42 @@ CATALOGO = {
             ('ia_importe', 'Consumo de IA a facturar', '$', 'contador', True, True),
             ('ia_costo_google', 'Costo de Google (estimado)', '$', 'contador', False, False),
             ('db_mb', 'Tamaño de la base', 'MB', 'nivel', False, True),
+        ],
+    },
+    'rumbo': {
+        # App de consumo sin django-tenants: cada CUENTA de usuario es un tenant (schema = User.hub_ref de Rumbo).
+        # Planes en el Hub: «Gratis» (con anuncios) y «Plus» (sin anuncios), mismos nombres que en Rumbo.
+        'nombre': 'Rumbo', 'prefijo': 'rum', 'color': '#3563ff', 'prefijo_en_schema': False,
+        'descripcion': 'Planificador de viajes en grupo: vuelos en vivo, itinerario, ideas, gastos y listas.',
+        'metricas': [
+            ('viajes_activos', 'Viajes en marcha', '', 'nivel', True, True),
+            ('viajes_total', 'Viajes creados (total)', '', 'nivel', True, False),
+            ('integrantes', 'Personas en sus viajes', '', 'nivel', True, True),
+            ('almacenamiento_mb', 'Documentos', 'MB', 'nivel', True, False),
+            ('viajes_creados', 'Viajes nuevos', '', 'contador', True, False),
+            ('eventos_creados', 'Eventos cargados', '', 'contador', False, False),
+            ('gastos_cargados', 'Gastos cargados', '', 'contador', False, False),
+            ('vuelos_seguidos', 'Vuelos con seguimiento', '', 'contador', True, True),
+            ('consultas_vuelos', 'Consultas a la API de vuelos', '', 'contador', False, True),
+        ],
+    },
+    'nexoretail': {
+        # django-tenants: schema rtl<corralon>, dominio rtl<corralon>.corexit.tech (lo arma Nexo Retail).
+        'nombre': 'Nexo Retail', 'prefijo': 'rtl', 'color': '#f59e0b', 'prefijo_en_schema': True,
+        'descripcion': 'Corralones y mayoristas de construcción: presupuestos, ventas, stock, envíos, '
+                       'informes y previsualizador de obra que calcula los materiales.',
+        'metricas': [
+            ('ventas_cantidad', 'Ventas', '', 'contador', True, True),
+            ('ventas_monto', 'Monto vendido', '$', 'contador', True, True),
+            ('presupuestos', 'Presupuestos', '', 'contador', True, True),
+            ('presupuestos_monto', 'Monto presupuestado', '$', 'contador', True, False),
+            ('solicitudes_web', 'Pedidos desde la calculadora web', '', 'contador', True, True),
+            ('comprobantes_arca', 'Comprobantes ARCA', '', 'contador', True, False),
+            ('envios_entregados', 'Envíos entregados', '', 'contador', True, False),
+            ('productos', 'Productos', '', 'nivel', True, False),
+            ('productos_obra', 'Productos habilitados para obra', '', 'nivel', True, False),
+            ('clientes', 'Clientes', '', 'nivel', True, False),
+            ('usuarios', 'Usuarios', '', 'nivel', True, True),
         ],
     },
 }

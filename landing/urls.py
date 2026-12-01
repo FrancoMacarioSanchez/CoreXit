@@ -6,4 +6,5 @@ urlpatterns = [
     path('', views.index_view, name='landing-home'),
     path('facturar/', views.facturar_view, name='facturar'),
     path('gestionar/', views.gestionar_view, name='gestionar'),
+    path('nexoretail/', views.nexoretail_view, name='nexoretail'),
 ]

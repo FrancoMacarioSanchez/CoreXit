@@ -115,13 +115,22 @@ def recibir_metricas(request, servicio, payload):
 @require_http_methods(['POST'])
 @api_saas
 def estado_tenant(request, servicio, payload):
-    """{"tenant": "schema", "estado": "activo", "dominio": "...", "id": "...", "error": "..."}"""
+    """{"tenant": "schema", "estado": "activo", "dominio": "...", "id": "...", "error": "...", "alta": true, "nombre": "..."}
+
+    Con "alta": true y un tenant desconocido, lo registra (apps donde la gente se da de alta sola, como Rumbo).
+    """
     schema = str(payload.get('tenant', ''))
     tenant = Tenant.objects.filter(servicio=servicio, schema_name=schema).first()
+    estado = payload.get('estado')
+    if not tenant and payload.get('alta') is True and schema and estado in dict(Tenant.ESTADOS):
+        # Apps de consumo (Rumbo): la cuenta se registra sola en el SaaS y se avisa al Hub con "alta": true
+        tenant = Tenant.objects.create(
+            servicio=servicio, schema_name=schema[:63], nombre=str(payload.get('nombre') or schema)[:150],
+            dominio=str(payload.get('dominio') or '')[:253], estado=estado, id_externo=str(payload.get('id') or '')[:64])
+        _log(servicio, 'alta_tenant', True, json.dumps(payload, ensure_ascii=False), tenant=tenant)
     if not tenant:
         _log(servicio, 'estado_tenant', False, f'Tenant desconocido: {schema}', status=404)
         return _error('Tenant desconocido para este servicio', 404)
-    estado = payload.get('estado')
     if estado not in dict(Tenant.ESTADOS):
         return _error(f'Estado inválido. Opciones: {", ".join(dict(Tenant.ESTADOS))}', 400)
 

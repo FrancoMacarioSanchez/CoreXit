@@ -79,3 +79,30 @@ def gestionar_view(request):
     return render(request, 'landing/gestionar.html', {
         'planes': planes, 'filas_limites': filas_limites, 'filas_funciones': filas_funciones,
     })
+
+
+def nexoretail_view(request):
+    """Landing de Nexo Retail (corralones). Planes desde la base: Admin → Planes del servicio «nexoretail»."""
+    qs = (PlanServicio.objects.filter(servicio__slug='nexoretail', activo=True)
+          .prefetch_related('limites__metrica').order_by('precio_mensual', 'nombre'))
+    planes = []
+    for p in qs:
+        planes.append({
+            'plan': p,
+            'lineas': [ln.strip() for ln in (p.descripcion or '').splitlines() if ln.strip()],
+            'limites': {l.metrica.clave: (l.metrica.nombre, l.limite) for l in p.limites.all()},
+            'con_precio': p.precio_mensual > 0,
+        })
+    if planes:  # se destaca el del medio (con uno solo, ese)
+        planes[len(planes) // 2 if len(planes) != 2 else 1]['destacado'] = True
+    claves = []
+    for d in planes:
+        for clave, (nombre, _) in d['limites'].items():
+            if (clave, nombre) not in claves:
+                claves.append((clave, nombre))
+    filas_limites = [
+        {'nombre': nombre,
+         'celdas': [(_numero(d['limites'][clave][1]) if clave in d['limites'] else 'Sin límite') for d in planes]}
+        for clave, nombre in claves
+    ]
+    return render(request, 'landing/nexoretail.html', {'planes': planes, 'filas_limites': filas_limites})
