@@ -14,6 +14,7 @@ COREX_TENANT_NAME_FIELD  = 'nombre'  # campo "nombre" del modelo Tenant del SaaS
 COREX_ON_ESTADO          = None   # fn(tenant, estado, motivo)  al suspender/reactivar
 COREX_ON_PLAN            = None   # fn(tenant, plan, limites) -> [advertencias]  al crear o cambiar de plan
 COREX_ESTADO_RESOLVER    = None   # fn(tenant) -> 'activo'|'suspendido'|...  (default: EstadoTenant)
+COREX_DB_INSPECTOR       = True   # False apaga la inspección de la base de solo lectura (/corex/v1/db/)
 
 COREX_ADMIN_FACTORY puede devolver un dict que se suma a la respuesta (p. ej. {"invitacion_enviada": True}).
 """

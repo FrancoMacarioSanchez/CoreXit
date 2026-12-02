@@ -21,6 +21,7 @@ from django_tenants.utils import (
 )
 
 from . import conf
+from . import db as corex_db
 from .models import EstadoTenant
 
 SCHEMA_RE = re.compile(r'^[a-z][a-z0-9_]{1,62}$')
@@ -236,3 +237,58 @@ def plan(request, datos, schema):
     with transaction.atomic():
         advertencias = _cambiar_plan(t, datos.get('plan'), datos.get('limites'))
     return JsonResponse({'ok': True, 'advertencias': advertencias} if advertencias else {'ok': True})
+
+
+# ------------------------------------------------------- inspección de la base (solo lectura)
+def _db_apagada():
+    return None if corex_db.habilitado() else _error('La inspección de la base está apagada en este SaaS', 404)
+
+
+@api(['GET'])
+def db_general(request, datos):
+    """Tablas del schema public (apps compartidas: tenants, dominios, planes…)."""
+    err = _db_apagada()
+    if err:
+        return err
+    return JsonResponse({'alcance': 'general', 'tablas': corex_db.resumen(corex_db.modelos(corex_db.apps_compartidas()))})
+
+
+@api(['GET'])
+def db_general_tabla(request, datos, tabla):
+    err = _db_apagada()
+    if err:
+        return err
+    modelo = corex_db.buscar(tabla, corex_db.modelos(corex_db.apps_compartidas()))
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    return JsonResponse(corex_db.filas(modelo, modelo._default_manager.all(), request.GET))
+
+
+@api(['GET'])
+def db_tenant(request, datos, schema):
+    """Tablas del schema del tenant."""
+    err = _db_apagada()
+    if err:
+        return err
+    t, err = _tenant_o_404(schema)
+    if err:
+        return err
+    with schema_context(schema):
+        tablas = corex_db.resumen(corex_db.modelos(corex_db.apps_de_tenant()))
+    return JsonResponse({'alcance': 'tenant', 'tenant': schema, 'tablas': tablas})
+
+
+@api(['GET'])
+def db_tenant_tabla(request, datos, schema, tabla):
+    err = _db_apagada()
+    if err:
+        return err
+    t, err = _tenant_o_404(schema)
+    if err:
+        return err
+    modelo = corex_db.buscar(tabla, corex_db.modelos(corex_db.apps_de_tenant()))
+    if not modelo:
+        return _error('Tabla inexistente', 404)
+    with schema_context(schema):
+        datos_tabla = corex_db.filas(modelo, modelo._default_manager.all(), request.GET)
+    return JsonResponse({**datos_tabla, 'tenant': schema})

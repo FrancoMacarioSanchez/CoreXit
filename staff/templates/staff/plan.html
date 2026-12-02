@@ -1,0 +1,167 @@
+{% extends "staff/base.html" %}
+{% load corex %}
+{% block title %}{{ p }} | CoreX Staff{% endblock %}
+{% block header_title %}{{ p.servicio.nombre }} · {{ p.nombre }}{% endblock %}
+{% block header_actions %}{% if not p.activo %}<span class="badge badge-mute">No se vende</span>{% endif %}<a href="{% url 'staff:planes' %}" class="btn btn-ghost btn-sm">← Planes</a>{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+    {% with v=p.precio_mensual|pesos %}{% include "partials/kpi.html" with titulo="Precio mensual" valor=v %}{% endwith %}
+    {% with v=p.precio_anual|pesos %}{% include "partials/kpi.html" with titulo="Precio anual" valor=v %}{% endwith %}
+    {% include "partials/kpi.html" with titulo="Contrataciones" valor=total_contrataciones pie="activas y pendientes de pago" %}
+    {% if programado %}{% with v=programado.precio_mensual|pesos fecha=programado.vigencia|date:"d/m/Y" %}{% with pie="desde el "|add:fecha %}{% include "partials/kpi.html" with titulo="Próximo precio" valor=v pie=pie color="!text-amber-500" %}{% endwith %}{% endwith %}
+    {% else %}{% include "partials/kpi.html" with titulo="Próximo precio" valor="—" pie="sin cambios programados" %}{% endif %}
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    {# ------------------------------------------------------------- precio #}
+    <div class="card card-pad">
+        <h3 class="card-title mb-1">Cambiar precio</h3>
+        <p class="text-xs muted mb-4">Queda en el historial. Con fecha de hoy se aplica ya; con fecha futura queda programado y se aplica solo ese día
+            (si ya había uno programado, lo reemplaza). Desde que rige, las facturas y el MRR usan el precio nuevo.</p>
+        {% if programado %}
+        <div class="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>Programado: <strong>{{ programado.precio_mensual|pesos }}</strong>/mes y {{ programado.precio_anual|pesos }}/año desde el
+                <strong>{{ programado.vigencia|date:"d/m/Y" }}</strong>{% if programado.avisado %} · clientes avisados{% endif %}</span>
+            <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="cancelar_cambio"><input type="hidden" name="cambio_id" value="{{ programado.id }}">
+                <button class="btn btn-ghost btn-sm" onclick="return confirm('¿Cancelar el aumento programado?')">Cancelar</button></form>
+        </div>
+        {% endif %}
+        <form method="post" class="space-y-4" id="formPrecio">
+            {% csrf_token %}<input type="hidden" name="accion" value="precio">
+            <div class="flex flex-wrap items-end gap-2">
+                <div><label class="label">Aumento rápido</label>
+                    <div class="flex gap-2"><input type="number" step="0.1" id="pct" class="input !w-28" placeholder="%">
+                    <button type="button" class="btn btn-ghost" id="aplicarPct">Calcular</button></div></div>
+                <p class="text-[11px] muted pb-2">Aplica el % sobre los precios actuales y redondea a $100.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {% for campo in precio_form %}
+                    {% if campo.name == 'avisar' %}
+                        <label class="sm:col-span-2 flex items-center gap-2 text-sm">{{ campo }} {{ campo.label }}{% if total_contrataciones %} ({{ total_contrataciones }}){% endif %}</label>
+                    {% else %}
+                        <div {% if campo.name == 'motivo' %}class="sm:col-span-2"{% endif %}><label class="label">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}{% if campo.help_text %}<p class="text-[11px] muted mt-1">{{ campo.help_text }}</p>{% endif %}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <p class="text-[11px] muted">El aviso es una notificación al celular o la compu de cada cliente, y además lo ve en su portal hasta que rija.</p>
+            <button class="btn btn-primary">Guardar precio</button>
+        </form>
+    </div>
+
+    {# ------------------------------------------------------------- datos y MP #}
+    <div class="card card-pad">
+        <h3 class="card-title mb-4">Datos y Mercado Pago</h3>
+        <form method="post" class="space-y-4">
+            {% csrf_token %}<input type="hidden" name="accion" value="datos">
+            {% if form.non_field_errors %}<div class="text-sm text-red-500">{{ form.non_field_errors }}</div>{% endif %}
+            {% for campo in form %}
+                {% if campo.name == 'activo' %}
+                    <label class="flex items-center gap-2 text-sm">{{ campo }} {{ campo.label }}</label>
+                {% else %}
+                    <div><label class="label">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}</div>
+                {% endif %}
+            {% endfor %}
+            <p class="text-[11px] muted">Los links de suscripción de Mercado Pago tienen el monto fijo: cuando cambies el precio, actualizá el monto
+                del plan de suscripción en Mercado Pago (o creá uno nuevo y pegá acá los links) y revisá que las suscripciones existentes tomen el monto nuevo.</p>
+            <button class="btn btn-primary">Guardar datos</button>
+        </form>
+    </div>
+</div>
+
+{# ------------------------------------------------------------- límites #}
+<div class="card overflow-hidden">
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="card-title">Límites del plan</h3>
+        <p class="text-xs muted mt-1">Por mes en los contadores, máximo en los niveles. Vacío = sin límite. Las métricas se definen en el panel dev → {{ p.servicio.nombre }}.</p>
+    </div>
+    {% if metricas %}
+    <form method="post">
+        {% csrf_token %}<input type="hidden" name="accion" value="limites">
+        <div class="overflow-x-auto">
+        <table class="tbl">
+            <thead><tr><th>Métrica</th><th>Tipo</th><th class="w-48">Límite</th></tr></thead>
+            <tbody>
+            {% for m, limite in metricas %}
+                <tr>
+                    <td><span class="font-semibold">{{ m.nombre }}</span> <span class="text-xs muted font-mono">{{ m.clave }}</span></td>
+                    <td class="text-xs muted">{% if m.tipo == 'contador' %}por mes{% else %}máximo{% endif %}{% if m.unidad %} · {{ m.unidad }}{% endif %}</td>
+                    <td><input type="number" step="any" min="0" name="limite_{{ m.id }}" value="{% if limite is not None %}{{ limite|stringformat:'s' }}{% endif %}" class="input" placeholder="Sin límite"></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div class="px-5 py-4 flex flex-wrap items-center gap-4 border-t border-slate-200 dark:border-slate-800">
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enviar" value="1" checked> Enviar los límites nuevos a los tenants que ya tienen este plan</label>
+            <button class="btn btn-primary">Guardar límites</button>
+        </div>
+    </form>
+    {% else %}
+    <p class="p-5 text-sm muted">{{ p.servicio.nombre }} todavía no tiene métricas definidas.</p>
+    {% endif %}
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    {# ------------------------------------------------------------- historial #}
+    <div class="card overflow-hidden">
+        <div class="p-5 border-b border-slate-200 dark:border-slate-800"><h3 class="card-title">Historial de precios</h3></div>
+        <div class="overflow-x-auto">
+        <table class="tbl">
+            <thead><tr><th>Desde</th><th class="text-right">Mensual</th><th class="text-right">Anual</th><th>Estado</th><th>Quién</th></tr></thead>
+            <tbody>
+            {% for c in historial %}
+                <tr>
+                    <td>{{ c.vigencia|date:"d/m/Y" }}{% if c.motivo %}<span class="block text-xs muted">{{ c.motivo }}</span>{% endif %}</td>
+                    <td class="text-right"><span class="muted text-xs">{{ c.precio_mensual_anterior|pesos }} →</span> {{ c.precio_mensual|pesos }}
+                        {% if c.variacion_mensual is not None %}<span class="block text-xs {% if c.variacion_mensual > 0 %}text-amber-500{% else %}text-emerald-500{% endif %}">{% if c.variacion_mensual > 0 %}+{% endif %}{{ c.variacion_mensual }} %</span>{% endif %}</td>
+                    <td class="text-right"><span class="muted text-xs">{{ c.precio_anual_anterior|pesos }} →</span> {{ c.precio_anual|pesos }}</td>
+                    <td>{% if c.estado == 'aplicado' %}<span class="badge badge-ok">Aplicado</span>{% else %}<span class="badge badge-mute">{{ c.get_estado_display }}</span>{% endif %}</td>
+                    <td class="text-xs muted">{{ c.creado_por.get_full_name|default:c.creado_por.username|default:"—" }}<span class="block">{{ c.creado|date:"d/m/Y H:i" }}</span></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center muted py-8">Todavía no hubo cambios de precio.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    {# ------------------------------------------------------------- clientes #}
+    <div class="card overflow-hidden">
+        <div class="p-5 border-b border-slate-200 dark:border-slate-800"><h3 class="card-title">Quiénes lo tienen ({{ total_contrataciones }})</h3></div>
+        <div class="overflow-x-auto">
+        <table class="tbl">
+            <thead><tr><th>Cliente</th><th>Frecuencia</th><th>Estado</th><th class="text-right">Vence</th></tr></thead>
+            <tbody>
+            {% for c in contrataciones %}
+                <tr>
+                    <td><a class="link" href="{% url 'staff:cliente' c.cliente_id %}">{{ c.cliente.empresa|default:c.cliente.nombre }}</a></td>
+                    <td class="text-sm">{{ c.get_frecuencia_pago_display }}</td>
+                    <td>{% if c.estado == 'activo' %}<span class="badge badge-ok">Activa</span>{% else %}<span class="badge badge-warn">{{ c.get_estado_display }}</span>{% endif %}</td>
+                    <td class="text-right text-sm">{{ c.fecha_vencimiento|date:"d/m/Y" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="text-center muted py-8">Nadie tiene este plan.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% if total_contrataciones > 50 %}<p class="px-5 py-3 text-xs muted">Se muestran las primeras 50.</p>{% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('aplicarPct').addEventListener('click', () => {
+        const pct = parseFloat(document.getElementById('pct').value.replace(',', '.'));
+        if (isNaN(pct)) return;
+        const f = document.getElementById('formPrecio');
+        const actuales = { precio_mensual: {{ p.precio_mensual|stringformat:"s" }}, precio_anual: {{ p.precio_anual|stringformat:"s" }} };
+        for (const [campo, valor] of Object.entries(actuales)) {
+            f.elements[campo].value = (Math.round(valor * (1 + pct / 100) / 100) * 100).toFixed(2);
+        }
+    });
+</script>
+{% endblock %}

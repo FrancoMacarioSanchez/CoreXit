@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
-    ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, ItemFactura, LimitePlan, Membresia, MetricaServicio,
+    CambioPrecio, ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, ItemFactura, LimitePlan, Membresia, MetricaServicio,
     MetricaTenant, PlanServicio, Servicio, Tenant, Ticket, TicketMensaje,
 )
 
@@ -61,6 +61,10 @@ class PlanServicioAdmin(admin.ModelAdmin):
     list_display = ('servicio', 'nombre', 'precio_mensual', 'precio_anual', 'activo')
     list_filter = ('servicio', 'activo')
     inlines = [LimitePlanInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        # El precio de un plan existente se cambia en Staff → Planes, para que quede historial y se avise a los clientes
+        return ('precio_mensual', 'precio_anual') if obj else ()
 
 
 @admin.register(ClienteProfile)
@@ -132,3 +136,14 @@ class EventoAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Membresia)
+
+
+@admin.register(CambioPrecio)
+class CambioPrecioAdmin(admin.ModelAdmin):
+    """Solo consulta: los cambios se hacen desde Staff → Planes (ahí se aplican y se avisa a los clientes)."""
+    list_display = ('plan', 'precio_mensual_anterior', 'precio_mensual', 'vigencia', 'estado', 'avisado', 'creado_por')
+    list_filter = ('estado', 'plan__servicio')
+    readonly_fields = [f.name for f in CambioPrecio._meta.fields]
+
+    def has_add_permission(self, request):
+        return False

@@ -8,7 +8,7 @@ from django.utils import timezone
 from dashboard.forms import MensajeForm, PerfilFiscalForm, TicketClienteForm
 from dashboard.models import ClienteProfile, Contratacion, FacturaCliente, PlanServicio, Servicio, Ticket, TicketMensaje
 from dashboard.permisos import cliente_required
-from dashboard.servicios import finanzas, metricas
+from dashboard.servicios import finanzas, metricas, precios
 from dashboard.views import _crear_contratacion
 
 DIAS_OPCIONES = (7, 30, 90)
@@ -71,6 +71,7 @@ def inicio(request):
         chart_pagos=finanzas.serie_facturacion(_facturas(perfil).all(), meses=12),
         ultimas_facturas=_facturas(perfil).all()[:4],
         pendientes_pago=[c for c in contrataciones if c.estado == 'pendiente'],
+        aumentos=precios.proximos_para_cliente(perfil),
     ))
 
 

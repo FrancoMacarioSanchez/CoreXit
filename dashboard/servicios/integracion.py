@@ -37,7 +37,8 @@ class SaaSClient:
         base = (self.servicio.api_url or '').rstrip('/')
         return f'{base}/{ruta.lstrip("/")}'
 
-    def _request(self, metodo, ruta, accion, payload=None, params=None, tenant=None, timeout=None):
+    def _request(self, metodo, ruta, accion, payload=None, params=None, tenant=None, timeout=None, resumen_log=None):
+        """resumen_log(datos) -> str reemplaza la respuesta en el log (para no guardar datos de clientes)."""
         if not self.servicio.tiene_api:
             raise IntegracionError(f'{self.servicio.nombre} no tiene API configurada (api_url / api_token).')
 
@@ -74,7 +75,12 @@ class SaaSClient:
 
         duracion = int((time.monotonic() - inicio) * 1000)
         exito = error is None
-        detalle = error or json.dumps(datos, ensure_ascii=False)[:2000]
+        if error:
+            detalle = error
+        elif resumen_log:
+            detalle = resumen_log(datos or {})
+        else:
+            detalle = json.dumps(datos, ensure_ascii=False)[:2000]
         EventoIntegracion.objects.create(
             servicio=self.servicio, tenant=tenant, direccion='saliente', accion=accion,
             metodo=metodo, url=url[:500], exito=exito, status_code=status,
@@ -133,6 +139,22 @@ class SaaSClient:
             'plan': _datos_plan(tenant.contratacion),
             'limites': plan.limites_dict() if plan else {},
         }, tenant=tenant)
+
+    # ---------------------------------------------- inspección de la base (solo lectura)
+    # Lo que devuelve el SaaS NO se guarda en el log: solo quién consultó qué tabla (URL con filtros) y cuántas filas.
+    def db_tablas(self, tenant=None):
+        ruta = f'tenants/{tenant.schema_name}/db/' if tenant else 'db/'
+        return self._request('GET', ruta, 'db_tablas', tenant=tenant,
+                             resumen_log=lambda d: f"{len(d.get('tablas') or [])} tablas")
+
+    def db_filas(self, tabla, tenant=None, params=None):
+        tabla = urllib.parse.quote(tabla, safe='.')
+        ruta = f'tenants/{tenant.schema_name}/db/{tabla}/' if tenant else f'db/{tabla}/'
+        return self._request(
+            'GET', ruta, 'db_consulta', params={k: v for k, v in (params or {}).items() if v}, tenant=tenant,
+            resumen_log=lambda d: f"{d.get('tabla')} · página {d.get('pagina')} · {len(d.get('filas') or [])} filas "
+                                  f"de {d.get('total')} (contenido no registrado)",
+        )
 
 
 def _datos_plan(contratacion):

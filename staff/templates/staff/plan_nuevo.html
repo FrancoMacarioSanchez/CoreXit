@@ -1,0 +1,25 @@
+{% extends "staff/base.html" %}
+{% block title %}Nuevo plan | CoreX Staff{% endblock %}
+{% block header_title %}Nuevo plan{% endblock %}
+
+{% block content %}
+<div class="card card-pad max-w-3xl">
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="text-sm text-red-500">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {% for campo in form %}
+                {% if campo.name == 'activo' %}
+                    <label class="sm:col-span-2 flex items-center gap-2 text-sm">{{ campo }} {{ campo.label }}</label>
+                {% else %}
+                    <div {% if campo.name == 'descripcion' %}class="sm:col-span-2"{% endif %}><label class="label">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}{% if campo.help_text %}<p class="text-[11px] muted mt-1">{{ campo.help_text }}</p>{% endif %}</div>
+                {% endif %}
+            {% endfor %}
+        </div>
+        <div class="flex gap-2">
+            <button class="btn btn-primary">Crear plan</button>
+            <a href="{% url 'staff:planes' %}" class="btn btn-ghost">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

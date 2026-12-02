@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import tenants_views, views
+from . import bases_views, tenants_views, views
 
 app_name = 'devpanel'
 
@@ -13,5 +13,6 @@ urlpatterns = [
     path('tenants/<int:tenant_id>/', views.tenant, name='tenant'),
     path('tenants/<int:tenant_id>/editar/', views.tenant_form, name='tenant_editar'),
     path('eventos/', views.eventos, name='eventos'),
+    path('bases/', bases_views.bases, name='bases'),
     path('api/', views.documentacion, name='docs'),
 ]

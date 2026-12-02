@@ -1,0 +1,60 @@
+{% extends "staff/base.html" %}
+{% load corex %}
+{% block title %}Planes y precios | CoreX Staff{% endblock %}
+{% block header_title %}Planes y precios{% endblock %}
+{% block header_actions %}<a href="{% url 'staff:plan_nuevo' %}{% if servicio_id %}?servicio={{ servicio_id }}{% endif %}" class="btn btn-primary btn-sm">+ Nuevo plan</a>{% endblock %}
+
+{% block content %}
+{% if proximos %}
+<div class="card card-pad border-amber-500/40 bg-amber-500/5">
+    <h3 class="card-title mb-2">Aumentos programados</h3>
+    <ul class="text-sm space-y-1">
+        {% for c in proximos %}
+        <li><a class="link font-semibold" href="{% url 'staff:plan' c.plan_id %}">{{ c.plan.servicio.nombre }} · {{ c.plan.nombre }}</a>:
+            {{ c.precio_mensual_anterior|pesos }} → <strong>{{ c.precio_mensual|pesos }}</strong>/mes
+            {% if c.variacion_mensual is not None %}<span class="muted">({% if c.variacion_mensual > 0 %}+{% endif %}{{ c.variacion_mensual }} %)</span>{% endif %}
+            desde el {{ c.vigencia|date:"d/m/Y" }}{% if c.avisado %} · <span class="muted">clientes avisados</span>{% endif %}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<form method="get" class="flex flex-wrap items-center gap-2">
+    <select name="servicio" class="input !w-auto" onchange="this.form.submit()">
+        <option value="">Todos los SaaS</option>
+        {% for s in servicios %}<option value="{{ s.id }}" {% if servicio_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}
+    </select>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="inactivos" value="1" {% if ver_inactivos %}checked{% endif %} onchange="this.form.submit()"> Ver también los que no están a la venta</label>
+</form>
+
+{% for servicio, lista in grupos %}
+<div class="card overflow-hidden">
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full" style="background: {{ servicio.color }}"></span>
+        <h3 class="card-title">{{ servicio.nombre }}</h3>
+    </div>
+    <div class="overflow-x-auto">
+    <table class="tbl">
+        <thead><tr><th>Plan</th><th class="text-right">Mensual</th><th class="text-right">Anual</th><th class="text-right">Activas</th><th class="text-right">Aporte MRR</th><th>Mercado Pago</th><th>Próximo cambio</th></tr></thead>
+        <tbody>
+        {% for p in lista %}
+            <tr>
+                <td><a class="link font-semibold" href="{% url 'staff:plan' p.id %}">{{ p.nombre }}</a>
+                    {% if not p.activo %}<span class="badge badge-mute ml-1">No se vende</span>{% endif %}</td>
+                <td class="text-right font-semibold">{{ p.precio_mensual|pesos }}</td>
+                <td class="text-right">{{ p.precio_anual|pesos }}</td>
+                <td class="text-right">{{ p.activas }}{% if p.pendientes %} <span class="text-xs muted">+{{ p.pendientes }} pend.</span>{% endif %}</td>
+                <td class="text-right">{{ p.mrr|pesos }}</td>
+                <td>{% if p.sin_link %}<span class="badge badge-warn">Sin link</span>{% elif p.link_mercadopago_mensual or p.link_mercadopago_anual %}<span class="badge badge-ok">Cargado</span>{% else %}<span class="text-xs muted">Gratis</span>{% endif %}</td>
+                <td>{% if p.programado %}<span class="text-sm">{{ p.programado.precio_mensual|pesos }} desde {{ p.programado.vigencia|date:"d/m" }}</span>{% else %}<span class="text-xs muted">—</span>{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% empty %}
+<div class="card card-pad text-center muted py-12">No hay planes{% if servicio_id %} para ese SaaS{% endif %}. <a class="link" href="{% url 'staff:plan_nuevo' %}">Crear uno</a>.</div>
+{% endfor %}
+<p class="text-xs muted">El aporte al MRR es aproximado (precio mensual × contrataciones activas). El MRR exacto, con las anuales prorrateadas, está en el dashboard.</p>
+{% endblock %}

@@ -5,8 +5,8 @@ Portal de CoreX con tres áreas separadas por rol:
 | Área | URL | Quién | Qué hace |
 |---|---|---|---|
 | **Portal cliente** | `/portal/` | clientes | servicios, **consumo vs. plan y estadísticas de uso**, facturas (PDF protegido), soporte con conversación, datos fiscales, contratar |
-| **Backoffice staff** | `/staff/` | `is_staff` | KPIs reales (MRR/ARR, cobranza), clientes y legajo, activar/suspender servicios, facturación, soporte, tablero de tareas |
-| **Panel desarrolladores** | `/dev/` | superusuario o grupo **Desarrolladores** | estado de cada SaaS, tenants y sus métricas, aprovisionar/suspender vía API, log de integración |
+| **Backoffice staff** | `/staff/` | `is_staff` | KPIs reales (MRR/ARR, cobranza), clientes y legajo, activar/suspender servicios, **planes y precios**, facturación, soporte, tablero de tareas |
+| **Panel desarrolladores** | `/dev/` | superusuario o grupo **Desarrolladores** | estado de cada SaaS, tenants y sus métricas, aprovisionar/suspender vía API, **explorador de bases (solo lectura)**, log de integración |
 
 Login y registro: `/cuenta/login/` (cada rol aterriza en su área). API para los SaaS: `/api/v1/`.
 
@@ -41,6 +41,24 @@ EventoIntegracion: log de cada llamada Hub ⇄ SaaS
 - Al **activar** una contratación se crea el `Tenant` y, si el SaaS tiene API, se aprovisiona solo; si no, queda una tarea interna urgente.
 - Al **suspender** o dar de **baja**, se suspende el tenant en el SaaS.
 - Las métricas llegan por pull (`python manage.py sync_metricas`, programarlo cada hora) o por push desde el SaaS.
+
+## Planes y precios (Staff → Planes)
+
+- Precios con **historial** (`CambioPrecio`): quién cambió qué, cuándo y cuánto varió.
+- **Aumentos programados**: con fecha futura quedan pendientes y se aplican solos ese día. Programar
+  `python manage.py aplicar_precios` una vez por día (también se aplican al abrir Staff → Planes).
+- **Aviso a clientes**: notificación push a quienes tienen el plan y un cartel en su portal hasta que rija.
+- **Límites** por métrica, con opción de mandarlos en el momento a los tenants que ya tienen el plan.
+- **Mercado Pago no se actualiza solo**: los links de suscripción tienen el monto fijo. Al cambiar un precio, actualizá
+  el plan de suscripción en MP (o pegá links nuevos) y revisá que las suscripciones existentes tomen el monto nuevo.
+- En el admin el precio de un plan existente queda de solo lectura, para que todo cambio pase por el historial.
+
+## Explorador de bases (Panel dev → Explorar bases)
+
+El Hub **no** se conecta a las bases de los SaaS: usa la API CoreX de cada uno (`/corex/v1/db/…`, ver
+[`docs/API_SAAS.md`](docs/API_SAAS.md)). Es de solo lectura, enmascara secretos y cada consulta queda en el log de
+integración con el usuario. Cada SaaS tiene que estar actualizado con el módulo `db.py` (ya está en FacturAR, GestionAR,
+EntrenAR, Rumbo y en `sdk/` para StockeAR y Turnos).
 
 Contrato completo: [`docs/API_SAAS.md`](docs/API_SAAS.md). Kit para cada SaaS: [`sdk/`](sdk/README.md).
 

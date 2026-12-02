@@ -74,6 +74,30 @@ El SaaS debe bloquear el acceso (el agente trae `TenantSuspendidoMiddleware`).
 ### `POST tenants/<schema>/plan/`
 `{"plan": {...}, "limites": {...}}` → `{"ok": true}` (opcional `advertencias`). Se envía al cambiar de plan:
 cuando el cliente activa un plan nuevo del mismo SaaS, el Hub **reutiliza su tenant** y la contratación anterior pasa a histórico.
+También se envía cuando el staff cambia los **límites** de un plan (Staff → Planes) a todos los tenants que lo tienen.
+
+### Inspección de la base (solo lectura) — panel dev → Explorar bases
+
+| Endpoint | Devuelve |
+|---|---|
+| `GET db/` | tablas compartidas (schema public; en SaaS sin schemas, todas) |
+| `GET db/<app.modelo>/` | filas de esa tabla |
+| `GET tenants/<schema>/db/` | tablas del tenant (su schema; en SaaS sin schemas, cada tabla filtrada por su vínculo con el tenant) |
+| `GET tenants/<schema>/db/<app.modelo>/` | filas de esa tabla del tenant |
+
+```json
+{"alcance": "tenant", "tenant": "gestmitienda",
+ "tablas": [{"tabla": "ventas.venta", "nombre": "ventas", "app": "ventas", "db_table": "ventas_venta", "filas": 1234}]}
+```
+Filas: parámetros `q` (busca en textos, o por id si es un número), `orden` (`campo` o `-campo`), `pagina`, `por_pagina` (máx. 100).
+```json
+{"tabla": "ventas.venta", "columnas": [{"nombre": "id", "tipo": "BigAutoField", "oculto": false, "relacion": null, "pk": true}],
+ "filas": [{"id": 1}], "total": 1234, "pagina": 1, "paginas": 50, "por_pagina": 25, "orden": "-id", "q": ""}
+```
+- Lo implementa el módulo común `db.py` (el mismo archivo en todos los SaaS: `sdk/corex_agent/db.py`). Solo hace `count` y `select` con el ORM.
+- Campos con nombre de secreto (password, token, clave, key, cert, firma, cbu, tarjeta…) salen como `••••••`; textos recortados a 200 caracteres; archivos solo con su nombre. Nunca lista sesiones ni tokens de terceros.
+- El Hub registra cada consulta en el log de integración (usuario, tabla, filtros) **sin** el contenido.
+- `COREX_DB_INSPECTOR = False` en el settings del SaaS la apaga (responde 404).
 
 ---
 

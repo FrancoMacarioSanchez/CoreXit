@@ -5,6 +5,13 @@
 {% block header_actions %}<a href="{% url 'portal:soporte' %}" class="btn btn-ghost btn-sm hidden sm:inline-flex">Necesito ayuda</a>{% endblock %}
 
 {% block content %}
+{% for a in aumentos %}
+    <div class="card p-4 border-sky-500/40 bg-sky-500/5">
+        <p class="text-sm"><strong>{{ a.plan.servicio.nombre }} · {{ a.plan.nombre }}</strong>: desde el {{ a.vigencia|date:"d/m/Y" }} el abono pasa a
+            <strong>{{ a.precio_mensual|pesos }}</strong> por mes{% if a.precio_anual %} ({{ a.precio_anual|pesos }} por año){% endif %}.{% if a.motivo %} {{ a.motivo }}.{% endif %}
+            Si tenés dudas, escribinos desde <a class="link" href="{% url 'portal:soporte' %}">Soporte</a>.</p>
+    </div>
+{% endfor %}
 {% for c in pendientes_pago %}
     <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-amber-500/40 bg-amber-500/5">
         <p class="text-sm"><strong>{{ c.servicio }} · {{ c.plan.nombre }}</strong> está esperando el pago para activarse.</p>

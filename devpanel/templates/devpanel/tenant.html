@@ -3,7 +3,7 @@
 {% block title %}{{ t.schema_name }} | Dev Console{% endblock %}
 {% block breadcrumb %}<a href="{% url 'devpanel:servicio' t.servicio_id %}" class="text-[11px] text-slate-400 hover:text-emerald-500">← {{ t.servicio }}</a>{% endblock %}
 {% block header_title %}{{ t.nombre }} <span class="font-mono text-sm muted">{{ t.schema_name }}</span>{% endblock %}
-{% block header_actions %}{% estado t.estado %}<a href="{% url 'devpanel:tenant_editar' t.id %}" class="btn btn-ghost btn-sm">Editar</a>{% endblock %}
+{% block header_actions %}{% estado t.estado %}<a href="{% url 'devpanel:bases' %}?servicio={{ t.servicio_id }}&tenant={{ t.id }}" class="btn btn-ghost btn-sm">Ver base</a><a href="{% url 'devpanel:tenant_editar' t.id %}" class="btn btn-ghost btn-sm">Editar</a>{% endblock %}
 
 {% block content %}
 {% if t.ultimo_error %}<div class="card p-4 border-red-500/40 bg-red-500/5 text-sm text-red-600 dark:text-red-400 font-mono whitespace-pre-wrap">{{ t.ultimo_error }}</div>{% endif %}

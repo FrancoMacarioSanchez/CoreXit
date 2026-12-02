@@ -4,6 +4,7 @@
 {% block header_title %}<span style="color: {{ s.color }}">●</span> {{ s.nombre }}{% endblock %}
 {% block header_actions %}
     <span class="badge {{ salud.clase }}">{{ salud.texto }}</span>
+    <a href="{% url 'devpanel:bases' %}?servicio={{ s.id }}" class="btn btn-ghost btn-sm">Ver base</a>
     <form method="post" class="flex gap-2">{% csrf_token %}
         <button name="accion" value="health" class="btn btn-ghost btn-sm" {% if not s.tiene_api %}disabled{% endif %}>Health check</button>
         <button name="accion" value="sync" class="btn btn-primary btn-sm" {% if not s.tiene_api %}disabled{% endif %}>Sincronizar métricas</button>

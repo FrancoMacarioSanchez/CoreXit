@@ -10,4 +10,9 @@ urlpatterns = [
     path('tenants/<str:schema>/suspender/', views.suspender),
     path('tenants/<str:schema>/reactivar/', views.reactivar),
     path('tenants/<str:schema>/plan/', views.plan),
+    # Inspección de la base de solo lectura (panel dev del Hub)
+    path('db/', views.db_general),
+    path('db/<str:tabla>/', views.db_general_tabla),
+    path('tenants/<str:schema>/db/', views.db_tenant),
+    path('tenants/<str:schema>/db/<str:tabla>/', views.db_tenant_tabla),
 ]

@@ -3,8 +3,8 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from .models import (ClienteProfile, Contratacion, FacturaCliente, ItemFactura, MetricaServicio, Servicio, Tenant,
-                     Ticket)
+from .models import (ClienteProfile, Contratacion, FacturaCliente, ItemFactura, MetricaServicio, PlanServicio, Servicio,
+                     Tenant, Ticket)
 
 INPUT = 'input'
 
@@ -257,3 +257,42 @@ class MetricaServicioForm(EstiloMixin, forms.ModelForm):
     class Meta:
         model = MetricaServicio
         fields = ['clave', 'nombre', 'unidad', 'tipo', 'visible_cliente', 'destacada', 'orden']
+
+
+# ----------------------------------------------------------------- planes (staff)
+class PlanForm(EstiloMixin, forms.ModelForm):
+    """Datos del plan. Los precios solo se cargan al crearlo: después se cambian con CambioPrecioForm (queda historial)."""
+
+    class Meta:
+        model = PlanServicio
+        fields = ['servicio', 'nombre', 'descripcion', 'precio_mensual', 'precio_anual',
+                  'link_mercadopago_mensual', 'link_mercadopago_anual', 'activo']
+        widgets = {'descripcion': forms.Textarea(attrs={'rows': 3})}
+        labels = {'link_mercadopago_mensual': 'Link de suscripción MP (mensual)',
+                  'link_mercadopago_anual': 'Link de suscripción MP (anual)',
+                  'activo': 'A la venta'}
+
+    def __init__(self, *args, nuevo=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not nuevo:
+            del self.fields['precio_mensual']
+            del self.fields['precio_anual']
+            del self.fields['servicio']
+        else:
+            self.fields['servicio'].queryset = Servicio.objects.filter(activo=True)
+
+
+class CambioPrecioForm(EstiloMixin, forms.Form):
+    precio_mensual = forms.DecimalField(label='Precio mensual', min_value=0, max_digits=10, decimal_places=2)
+    precio_anual = forms.DecimalField(label='Precio anual', min_value=0, max_digits=10, decimal_places=2)
+    vigencia = forms.DateField(label='Rige desde', widget=forms.DateInput(attrs={'type': 'date'}),
+                               help_text='Hoy = se aplica ya. Fecha futura = queda programado.')
+    motivo = forms.CharField(label='Motivo (lo ve el cliente)', max_length=200, required=False,
+                             widget=forms.TextInput(attrs={'placeholder': 'Ej: ajuste por inflación'}))
+    avisar = forms.BooleanField(label='Avisar a los clientes que tienen este plan', required=False)
+
+    def clean_vigencia(self):
+        v = self.cleaned_data['vigencia']
+        if v < timezone.localdate():
+            raise forms.ValidationError('No puede ser una fecha pasada.')
+        return v

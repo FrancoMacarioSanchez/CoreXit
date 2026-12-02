@@ -139,6 +139,52 @@ class PlanServicio(models.Model):
         return {l.metrica.clave: float(l.limite) for l in self.limites.select_related('metrica')}
 
 
+class CambioPrecio(models.Model):
+    """
+    Historial de precios de un plan y aumentos programados.
+
+    Un cambio con vigencia hoy o antes se aplica en el momento; uno a futuro queda «programado» y se aplica solo
+    en su fecha (comando `aplicar_precios`, o al abrir Staff → Planes). Las contrataciones toman siempre el precio
+    vigente del plan, así que desde ese día se factura con el nuevo.
+    """
+    ESTADOS = [('programado', 'Programado'), ('aplicado', 'Aplicado'), ('cancelado', 'Cancelado')]
+    plan = models.ForeignKey(PlanServicio, on_delete=models.CASCADE, related_name='cambios_precio')
+    precio_mensual_anterior = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_anual_anterior = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_mensual = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_anual = models.DecimalField(max_digits=10, decimal_places=2)
+    vigencia = models.DateField(help_text="Desde qué día rige el precio nuevo")
+    estado = models.CharField(max_length=12, choices=ESTADOS, default='programado')
+    motivo = models.CharField(max_length=200, blank=True, help_text="Ej: ajuste por inflación. Lo ve el cliente en el aviso")
+    avisar_clientes = models.BooleanField(default=True, help_text="Avisar a los clientes con el plan contratado")
+    avisado = models.DateTimeField(null=True, blank=True)
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+    aplicado = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Cambio de precio'
+        verbose_name_plural = 'Cambios de precio'
+        ordering = ['-vigencia', '-creado']
+
+    def __str__(self):
+        return f'{self.plan} · ${self.precio_mensual} desde {self.vigencia:%d/%m/%Y} ({self.get_estado_display()})'
+
+    @staticmethod
+    def _variacion(antes, despues):
+        if not antes:
+            return None
+        return round((despues - antes) / antes * 100, 1)
+
+    @property
+    def variacion_mensual(self):
+        return self._variacion(self.precio_mensual_anterior, self.precio_mensual)
+
+    @property
+    def variacion_anual(self):
+        return self._variacion(self.precio_anual_anterior, self.precio_anual)
+
+
 class MetricaServicio(models.Model):
     """
     Define qué métricas reporta cada SaaS. Así el Hub sabe cómo mostrar
