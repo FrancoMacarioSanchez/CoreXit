@@ -14,5 +14,8 @@ urlpatterns = [
     path('tenants/<int:tenant_id>/editar/', views.tenant_form, name='tenant_editar'),
     path('eventos/', views.eventos, name='eventos'),
     path('bases/', bases_views.bases, name='bases'),
+    path('bases/fila/', bases_views.bases_fila, name='bases_fila'),
+    path('bases/nueva/', bases_views.bases_nueva, name='bases_nueva'),
+    path('bases/borrar/', bases_views.bases_borrar, name='bases_borrar'),
     path('api/', views.documentacion, name='docs'),
 ]

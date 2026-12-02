@@ -56,8 +56,12 @@ EventoIntegracion: log de cada llamada Hub ⇄ SaaS
 ## Explorador de bases (Panel dev → Explorar bases)
 
 El Hub **no** se conecta a las bases de los SaaS: usa la API CoreX de cada uno (`/corex/v1/db/…`, ver
-[`docs/API_SAAS.md`](docs/API_SAAS.md)). Es de solo lectura, enmascara secretos y cada consulta queda en el log de
-integración con el usuario. Cada SaaS tiene que estar actualizado con el módulo `db.py` (ya está en FacturAR, GestionAR,
+[`docs/API_SAAS.md`](docs/API_SAAS.md)). Enmascara secretos y cada consulta queda en el log de integración con el usuario.
+
+**Editar, crear y borrar filas**: solo superusuarios, y solo en los SaaS con `COREX_DB_EDITABLE=1` en su entorno
+(apagado por defecto: prendelo solo donde lo necesites). Siempre en dos pasos (revisar → confirmar); para borrar se
+muestra lo que arrastra en cascada y hay que escribir el id. Todo queda en admin → Cambios en las bases, con los
+valores anteriores. Cada SaaS tiene que estar actualizado con el módulo `db.py` (ya está en FacturAR, GestionAR,
 EntrenAR, Rumbo y en `sdk/` para StockeAR y Turnos).
 
 Contrato completo: [`docs/API_SAAS.md`](docs/API_SAAS.md). Kit para cada SaaS: [`sdk/`](sdk/README.md).

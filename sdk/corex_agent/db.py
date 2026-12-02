@@ -1,10 +1,13 @@
 """
-Inspección de la base de SOLO LECTURA para el panel de desarrolladores del CoreX Hub.
+Inspección (y edición controlada) de la base para el panel de desarrolladores del CoreX Hub.
 
 Es el mismo archivo en todos los SaaS de CoreX: si lo cambiás, copialo a los demás.
 Contrato: «API de inspección de la base» en docs/API_SAAS.md del Hub.
 
-- Solo hace consultas (count / select) con el ORM: no hay forma de escribir.
+- Las consultas son count / select con el ORM.
+- La escritura (crear, editar, borrar filas) está APAGADA salvo COREX_DB_EDITABLE = True. Pasa por el ORM
+  (full_clean + save / delete, con sus señales), dentro de una transacción, y nunca toca la clave primaria,
+  los campos sensibles ni los archivos. Borrar primero devuelve una vista previa de lo que arrastra en cascada.
 - Los campos que parecen secretos (password, token, clave, certificado, firma…) salen enmascarados.
 - Los textos largos salen recortados y los archivos solo con su nombre.
 - Se apaga con COREX_DB_INSPECTOR = False en el settings del SaaS.
@@ -17,9 +20,11 @@ import uuid
 
 from django.apps import apps
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, Paginator
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import Q
+from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 
 # Un campo es sensible si alguna palabra de su nombre (separadas por _) está acá, o si contiene alguna de SENSIBLE_EN
 SENSIBLE_PALABRAS = {
@@ -45,13 +50,18 @@ def habilitado():
     return getattr(settings, 'COREX_DB_INSPECTOR', True)
 
 
+def escritura_habilitada():
+    return habilitado() and getattr(settings, 'COREX_DB_EDITABLE', False)
+
+
 # ------------------------------------------------------------------ modelos
 def modelos(app_names=None):
     """Modelos concretos (sin proxies) de las apps indicadas por nombre de módulo; None = todas."""
     nombres = set(app_names) if app_names is not None else None
     out = []
     for cfg in apps.get_app_configs():
-        if nombres is not None and cfg.name not in nombres:
+        # En SHARED_APPS / TENANT_APPS puede figurar el módulo («ventas») o la clase («ventas.apps.VentasConfig»)
+        if nombres is not None and cfg.name not in nombres and f'{cfg.__module__}.{type(cfg).__name__}' not in nombres:
             continue
         for m in cfg.get_models():
             if m._meta.proxy or m._meta.label_lower in EXCLUIDAS:
@@ -103,7 +113,18 @@ def filtro_por_relacion(objeto):
                 q |= Q(**{f'{f.name}__{g.name}': objeto})
         return mgr.filter(q).distinct() if q else None
 
+    queryset.objeto = objeto
     return queryset
+
+
+def valores_iniciales(queryset, model):
+    """Al crear una fila dentro de un tenant «por filas», completa sola la FK directa al dueño (comercio, cuenta)."""
+    objeto = getattr(queryset, 'objeto', None)
+    if objeto is None:
+        return {}
+    destino = type(objeto)._meta.concrete_model
+    return {f.attname: objeto.pk for f in model._meta.concrete_fields
+            if f.is_relation and f.related_model and f.related_model._meta.concrete_model is destino}
 
 
 # ------------------------------------------------------------------ campos
@@ -112,6 +133,12 @@ def _es_sensible(field):
     if isinstance(field, models.BinaryField) or any(x in nombre for x in SENSIBLE_EN):
         return True
     return any(p in SENSIBLE_PALABRAS for p in re.split(r'[_\W]+', nombre))
+
+
+def _editable(field):
+    return (field.editable and not field.primary_key and not _es_sensible(field)
+            and not isinstance(field, (models.FileField, models.BinaryField))
+            and not getattr(field, 'auto_now', False) and not getattr(field, 'auto_now_add', False))
 
 
 def columnas(model):
@@ -125,11 +152,16 @@ def columnas(model):
             'oculto': _es_sensible(f),
             'relacion': rel,
             'pk': f.primary_key,
+            'editable': _editable(f),
+            'nulo': f.null,
+            'requerido': not f.blank and not f.null and not f.has_default(),
+            'opciones': [[str(k), str(v)] for k, v in f.flatchoices] if f.choices else None,
+            'max_length': getattr(f, 'max_length', None),
         })
     return cols
 
 
-def _valor(obj, f):
+def _valor(obj, f, completo=False):
     v = getattr(obj, f.attname, None)
     if v is None:
         return None
@@ -146,7 +178,7 @@ def _valor(obj, f):
     if isinstance(v, (bool, int, float)):
         return v
     v = str(v)
-    return v if len(v) <= TEXTO_MAX else v[:TEXTO_MAX] + '…'
+    return v if completo or len(v) <= TEXTO_MAX else v[:TEXTO_MAX] + '…'
 
 
 # ------------------------------------------------------------------ respuestas
@@ -226,4 +258,163 @@ def filas(model, qs, params):
         'por_pagina': por_pagina,
         'orden': orden,
         'q': q,
+        'editable': escritura_habilitada(),
     }
+
+
+# ------------------------------------------------------------------ escritura (COREX_DB_EDITABLE)
+class ErrorEscritura(Exception):
+    def __init__(self, mensaje, status=400, campos=None):
+        super().__init__(mensaje)
+        self.status = status
+        self.campos = campos
+
+
+def _mensajes(e):
+    if isinstance(e, ValidationError):
+        return ' '.join(e.messages)
+    return str(e)
+
+
+def _a_python(field, crudo):
+    if crudo is None:
+        return None
+    textos = (models.CharField, models.TextField)
+    if crudo == '' and not isinstance(field, textos):
+        return None
+    if isinstance(field, models.JSONField):
+        return json.loads(crudo) if isinstance(crudo, str) else crudo
+    if field.is_relation:
+        return field.target_field.to_python(crudo)
+    return field.to_python(crudo)
+
+
+def _asignar(obj, model, valores):
+    campos = {f.attname: f for f in model._meta.concrete_fields}
+    errores = {}
+    if not isinstance(valores, dict):
+        raise ErrorEscritura('«valores» tiene que ser un objeto {campo: valor}')
+    for clave, crudo in valores.items():
+        f = campos.get(clave)
+        if f is None or not _editable(f):
+            errores[clave] = 'Campo inexistente o que no se puede editar'
+            continue
+        try:
+            setattr(obj, f.attname, _a_python(f, crudo))
+        except (ValidationError, ValueError, TypeError) as e:
+            errores[clave] = _mensajes(e)
+    if errores:
+        raise ErrorEscritura('Datos inválidos', 400, errores)
+
+
+def _validar(obj):
+    try:
+        obj.full_clean()
+    except ValidationError as e:
+        campos = {k: ' '.join(v) for k, v in e.message_dict.items()} if hasattr(e, 'error_dict') else {'__all__': _mensajes(e)}
+        raise ErrorEscritura('Datos inválidos', 400, campos)
+
+
+def _foto(obj):
+    """Valores de la fila para la auditoría del Hub (los sensibles siguen ocultos)."""
+    return {f.attname: _valor(obj, f, completo=True) for f in obj._meta.concrete_fields}
+
+
+def _buscar_fila(model, qs, pk):
+    try:
+        pk = model._meta.pk.to_python(pk)
+    except ValidationError:
+        raise ErrorEscritura('Id inválido', 400)
+    obj = qs.filter(pk=pk).first()
+    if obj is None:
+        raise ErrorEscritura('Fila inexistente (o de otro tenant)', 404)
+    return obj
+
+
+def fila(model, qs, pk):
+    """Una fila completa (textos sin recortar) para el formulario de edición del Hub."""
+    obj = _buscar_fila(model, qs, pk)
+    return {'tabla': model._meta.label_lower, 'nombre': str(model._meta.verbose_name), 'pk': obj.pk,
+            'columnas': columnas(model), 'valores': _foto(obj), 'editable': escritura_habilitada()}
+
+
+def crear(model, qs, valores, iniciales=None):
+    db = router.db_for_write(model)
+    with transaction.atomic(using=db):
+        obj = model()
+        for clave, valor in (iniciales or {}).items():
+            setattr(obj, clave, valor)
+        _asignar(obj, model, valores)
+        _validar(obj)
+        obj.save()
+        if not qs.filter(pk=obj.pk).exists():  # en SaaS por filas: la fila nueva tiene que ser de este tenant
+            raise ErrorEscritura('La fila nueva no queda vinculada a este tenant', 400)
+    return {'ok': True, 'pk': obj.pk, 'despues': _foto(obj)}
+
+
+def editar(model, qs, pk, valores):
+    db = router.db_for_write(model)
+    with transaction.atomic(using=db):
+        actual = _buscar_fila(model, qs, pk)
+        obj = model._default_manager.select_for_update().get(pk=actual.pk)
+        antes = _foto(obj)
+        _asignar(obj, model, valores)
+        _validar(obj)
+        despues = _foto(obj)
+        cambios = {k: {'antes': antes[k], 'despues': despues[k]} for k in valores if antes.get(k) != despues.get(k)}
+        if cambios:
+            campos = {f.attname: f.name for f in model._meta.concrete_fields}
+            obj.save(update_fields=[campos[k] for k in cambios])
+            if not qs.filter(pk=obj.pk).exists():
+                raise ErrorEscritura('Con ese cambio la fila dejaría de pertenecer a este tenant', 400)
+    return {'ok': True, 'pk': obj.pk, 'cambios': cambios}
+
+
+def borrar(model, qs, pk, confirmar=False):
+    """Sin confirmar devuelve la vista previa: cuántas filas de cada tabla se borrarían en cascada."""
+    db = router.db_for_write(model)
+    obj = _buscar_fila(model, qs, pk)
+    antes = _foto(obj)
+    try:
+        collector = Collector(using=db)
+        collector.collect([obj])
+    except (ProtectedError, RestrictedError) as e:
+        bloqueantes = sorted({o._meta.label_lower for o in getattr(e, 'protected_objects', None) or
+                              getattr(e, 'restricted_objects', None) or []})
+        raise ErrorEscritura('No se puede borrar: otras filas dependen de esta'
+                             + (f' ({", ".join(bloqueantes)})' if bloqueantes else ''), 409)
+    afectados = {}
+    for m, objs in collector.data.items():
+        afectados[m._meta.label_lower] = afectados.get(m._meta.label_lower, 0) + len(objs)
+    for qs_rapido in collector.fast_deletes:
+        n = qs_rapido.count()
+        if n:
+            etiqueta = qs_rapido.model._meta.label_lower
+            afectados[etiqueta] = afectados.get(etiqueta, 0) + n
+    if not confirmar:
+        return {'ok': True, 'vista_previa': True, 'pk': obj.pk, 'afectados': afectados, 'antes': antes}
+    with transaction.atomic(using=db):
+        obj.delete()
+    return {'ok': True, 'borrado': True, 'pk': pk, 'afectados': afectados, 'antes': antes}
+
+
+def atender(metodo, datos, model, qs, pk=None, iniciales=None):
+    """Lo usan las vistas de cada SaaS. GET fila · POST sin pk = crear · POST con pk = editar (o borrar si
+    datos['accion'] == 'borrar'). `iniciales`: valores_iniciales(filtro, model) en los SaaS por filas.
+    Devuelve (cuerpo, status)."""
+    try:
+        if metodo == 'GET':
+            return fila(model, qs, pk), 200
+        if not escritura_habilitada():
+            return {'error': 'La edición de la base está apagada en este SaaS (COREX_DB_EDITABLE)'}, 403
+        datos = datos or {}
+        if pk is None:
+            return crear(model, qs, datos.get('valores') or {}, iniciales), 201
+        if datos.get('accion') == 'borrar':
+            return borrar(model, qs, pk, bool(datos.get('confirmar'))), 200
+        return editar(model, qs, pk, datos.get('valores') or {}), 200
+    except ErrorEscritura as e:
+        cuerpo = {'error': str(e)}
+        if e.campos:
+            cuerpo['campos'] = e.campos
+        return cuerpo, e.status

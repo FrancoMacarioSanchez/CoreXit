@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
-    CambioPrecio, ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, ItemFactura, LimitePlan, Membresia, MetricaServicio,
+    CambioBase, CambioPrecio, ClienteProfile, Contratacion, EventoIntegracion, FacturaCliente, ItemFactura, LimitePlan, Membresia, MetricaServicio,
     MetricaTenant, PlanServicio, Servicio, Tenant, Ticket, TicketMensaje,
 )
 
@@ -146,4 +146,22 @@ class CambioPrecioAdmin(admin.ModelAdmin):
     readonly_fields = [f.name for f in CambioPrecio._meta.fields]
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(CambioBase)
+class CambioBaseAdmin(admin.ModelAdmin):
+    """Auditoría de lo que se modificó en las bases de los SaaS desde el panel dev. Solo lectura."""
+    list_display = ('creado', 'usuario', 'accion', 'servicio', 'tenant', 'tabla', 'pk_fila')
+    list_filter = ('accion', 'servicio')
+    search_fields = ('tabla', 'pk_fila', 'tenant__schema_name', 'usuario__username')
+    readonly_fields = [f.name for f in CambioBase._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

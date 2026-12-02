@@ -156,6 +156,24 @@ class SaaSClient:
                                   f"de {d.get('total')} (contenido no registrado)",
         )
 
+    def db_fila(self, tabla, pk, tenant=None):
+        return self._request('GET', self._ruta_db(tabla, tenant, pk), 'db_fila', tenant=tenant,
+                             resumen_log=lambda d: f"{tabla} #{pk} (contenido no registrado)")
+
+    def db_escribir(self, tabla, datos, tenant=None, pk=None):
+        """Crear (pk=None), editar o borrar (datos['accion'] == 'borrar') una fila. El detalle del cambio se
+        guarda aparte, en CambioBase (auditoría); el log de integración solo dice qué se hizo."""
+        accion = 'db_crear' if pk is None else ('db_borrar' if datos.get('accion') == 'borrar' else 'db_editar')
+        return self._request('POST', self._ruta_db(tabla, tenant, pk), accion, payload=datos, tenant=tenant,
+                             resumen_log=lambda d: f"{tabla} #{d.get('pk', pk)} · {accion.replace('db_', '')}"
+                                                   f"{' (vista previa)' if d.get('vista_previa') else ''}")
+
+    @staticmethod
+    def _ruta_db(tabla, tenant, pk=None):
+        tabla = urllib.parse.quote(tabla, safe='.')
+        base = f'tenants/{tenant.schema_name}/db/{tabla}/' if tenant else f'db/{tabla}/'
+        return base + (f'{urllib.parse.quote(str(pk), safe="")}/' if pk is not None else '')
+
 
 def _datos_plan(contratacion):
     if not contratacion or not contratacion.plan:

@@ -563,6 +563,31 @@ class MetricaTenant(models.Model):
         return f'{self.tenant} · {self.fecha}'
 
 
+class CambioBase(models.Model):
+    """Auditoría de cada fila creada, editada o borrada en la base de un SaaS desde el panel dev del Hub.
+    Guarda los valores anteriores para poder deshacer a mano (los campos sensibles llegan ocultos)."""
+    ACCIONES = [('crear', 'Creó'), ('editar', 'Editó'), ('borrar', 'Borró')]
+    usuario = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    servicio = models.ForeignKey(Servicio, on_delete=models.CASCADE, related_name='cambios_base')
+    tenant = models.ForeignKey('Tenant', on_delete=models.SET_NULL, null=True, blank=True, related_name='cambios_base')
+    tabla = models.CharField(max_length=120)
+    pk_fila = models.CharField(max_length=64)
+    accion = models.CharField(max_length=10, choices=ACCIONES)
+    cambios = models.JSONField(default=dict, blank=True, help_text="editar: {campo: {antes, despues}}")
+    antes = models.JSONField(default=dict, blank=True, help_text="borrar: la fila completa")
+    despues = models.JSONField(default=dict, blank=True, help_text="crear: la fila completa")
+    afectados = models.JSONField(default=dict, blank=True, help_text="borrar: filas borradas en cascada por tabla")
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-creado']
+        verbose_name = 'Cambio en una base'
+        verbose_name_plural = 'Cambios en las bases'
+
+    def __str__(self):
+        return f'{self.get_accion_display()} {self.tabla} #{self.pk_fila} en {self.servicio}'
+
+
 class EventoIntegracion(models.Model):
     """Log de cada llamada entre el Hub y los SaaS (para el panel de desarrolladores)."""
     DIRECCIONES = [('saliente', 'Hub → SaaS'), ('entrante', 'SaaS → Hub')]

@@ -1,0 +1,28 @@
+{% extends "devpanel/base.html" %}
+{% block title %}Borrar fila #{{ pk }} · {{ tabla }} | Dev Console{% endblock %}
+{% block header_title %}Borrar {{ tabla }} #{{ pk }}{% endblock %}
+{% block header_actions %}<a href="{{ volver }}" class="btn btn-ghost btn-sm">← Cancelar</a>{% endblock %}
+
+{% block content %}
+<div class="card card-pad max-w-3xl border-red-500/40 bg-red-500/5">
+    <h3 class="card-title mb-1">Esto no se puede deshacer</h3>
+    <p class="text-sm mb-4">Se borra de la base de producción de <strong>{{ servicio.nombre }}</strong>{% if tenant %} ({{ tenant.nombre }}){% endif %}.
+        En total {{ total }} fila{{ total|pluralize }}, contando lo que se borra en cascada:</p>
+    <table class="tbl text-sm mb-4">
+        <thead><tr><th>Tabla</th><th class="text-right">Filas</th></tr></thead>
+        <tbody>{% for t, n in previa.afectados.items %}<tr><td class="font-mono">{{ t }}</td><td class="text-right font-semibold">{{ n }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <details class="mb-4"><summary class="text-sm cursor-pointer">Ver la fila</summary>
+        <table class="tbl text-xs mt-2">{% for k, v in previa.antes.items %}<tr><td class="font-mono muted">{{ k }}</td><td class="break-all">{{ v|default_if_none:"—" }}</td></tr>{% endfor %}</table>
+    </details>
+    <p class="text-xs muted mb-3">La fila queda guardada en la auditoría del Hub para poder recrearla a mano. Las filas borradas en cascada no.</p>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="servicio" value="{{ servicio.id }}">{% if tenant %}<input type="hidden" name="tenant" value="{{ tenant.id }}">{% endif %}
+        <input type="hidden" name="tabla" value="{{ tabla }}"><input type="hidden" name="pk" value="{{ pk }}">
+        <div><label class="label">Escribí <span class="font-mono">{{ pk }}</span> para confirmar</label>
+            <input name="confirmacion" class="input !w-48" autocomplete="off" required></div>
+        <button class="btn btn-danger">Borrar definitivamente</button>
+    </form>
+</div>
+{% endblock %}

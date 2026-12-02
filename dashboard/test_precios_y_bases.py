@@ -1,4 +1,5 @@
 """Tests de Staff → Planes (precios, aumentos programados, límites) y del explorador de bases del panel dev."""
+import json
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
@@ -161,3 +162,115 @@ class ExploradorBasesTests(Base):
         with mock.patch('urllib.request.urlopen', return_value=self._respuesta({'tablas': []})) as abrir:
             self.client.get(reverse('devpanel:bases'), {'servicio': self.servicio.pk, 'tenant': t.pk})
         self.assertIn('/tenants/gestt/db/', abrir.call_args.args[0].full_url)
+
+
+class EdicionBasesTests(Base):
+    COLUMNAS = [
+        {'nombre': 'id', 'etiqueta': 'ID', 'tipo': 'BigAutoField', 'oculto': False, 'relacion': None, 'pk': True,
+         'editable': False, 'nulo': False, 'requerido': False, 'opciones': None, 'max_length': None},
+        {'nombre': 'name', 'etiqueta': 'nombre', 'tipo': 'CharField', 'oculto': False, 'relacion': None, 'pk': False,
+         'editable': True, 'nulo': False, 'requerido': True, 'opciones': None, 'max_length': 80},
+        {'nombre': 'active', 'etiqueta': 'activo', 'tipo': 'BooleanField', 'oculto': False, 'relacion': None, 'pk': False,
+         'editable': True, 'nulo': False, 'requerido': False, 'opciones': None, 'max_length': None},
+        {'nombre': 'notes', 'etiqueta': 'notas', 'tipo': 'TextField', 'oculto': False, 'relacion': None, 'pk': False,
+         'editable': True, 'nulo': True, 'requerido': False, 'opciones': None, 'max_length': None},
+        {'nombre': 'api_key', 'etiqueta': 'key', 'tipo': 'CharField', 'oculto': True, 'relacion': None, 'pk': False,
+         'editable': False, 'nulo': False, 'requerido': False, 'opciones': None, 'max_length': 40},
+    ]
+
+    def setUp(self):
+        super().setUp()
+        self.servicio.api_url, self.servicio.api_token = 'https://saas.test/corex/v1', 'tok'
+        self.servicio.save()
+        from django.contrib.auth.models import User
+        self.root = User.objects.create_superuser('root', password='x')
+        self.fila = {'tabla': 'core.store', 'pk': 7, 'editable': True, 'columnas': self.COLUMNAS,
+                     'valores': {'id': 7, 'name': 'Viejo', 'active': True, 'notes': None, 'api_key': '••••••'}}
+        self.base = {'servicio': self.servicio.pk, 'tabla': 'core.store', 'pk': '7'}
+
+    def test_dev_que_no_es_superusuario_ve_pero_no_edita(self):
+        self.client.login(username='dev', password='x')
+        with mock.patch.object(SaaSClient, 'db_fila', return_value=self.fila), \
+                mock.patch.object(SaaSClient, 'db_escribir') as escribir:
+            r = self.client.get(reverse('devpanel:bases_fila'), self.base)
+            self.assertContains(r, 'Solo los superusuarios')
+            self.assertNotContains(r, 'name="campo_name"')
+            self.client.post(reverse('devpanel:bases_fila'), {**self.base, 'paso': 'confirmar', 'cambios': '{"name": "x"}'})
+        escribir.assert_not_called()
+
+    def test_editar_manda_solo_lo_que_cambio_y_audita(self):
+        from .models import CambioBase
+        self.client.login(username='root', password='x')
+        with mock.patch.object(SaaSClient, 'db_fila', return_value=self.fila):
+            r = self.client.post(reverse('devpanel:bases_fila'), {
+                **self.base, 'paso': 'revisar', 'campo_name': 'Nuevo', 'campo_active': 'true', 'campo_notes': ''})
+        self.assertContains(r, 'Revisá antes de confirmar')
+        cambios = r.context['revisar']['cambios_json']
+        self.assertEqual(json.loads(cambios), {'name': 'Nuevo'})  # active y notes no cambiaron
+
+        resp = {'ok': True, 'pk': 7, 'cambios': {'name': {'antes': 'Viejo', 'despues': 'Nuevo'}}}
+        with mock.patch.object(SaaSClient, 'db_fila', return_value=self.fila), \
+                mock.patch.object(SaaSClient, 'db_escribir', return_value=resp) as escribir:
+            r = self.client.post(reverse('devpanel:bases_fila'), {**self.base, 'paso': 'confirmar', 'cambios': cambios})
+        self.assertEqual(r.status_code, 302)
+        escribir.assert_called_once_with('core.store', {'valores': {'name': 'Nuevo'}}, tenant=None, pk='7')
+        audit = CambioBase.objects.get()
+        self.assertEqual((audit.usuario, audit.accion, audit.pk_fila), (self.root, 'editar', '7'))
+        self.assertEqual(audit.cambios['name']['antes'], 'Viejo')
+
+    def test_error_de_validacion_del_saas_se_muestra_en_el_campo(self):
+        from .servicios.integracion import IntegracionError
+        self.client.login(username='root', password='x')
+        err = IntegracionError('Datos inválidos', 400, {'error': 'Datos inválidos', 'campos': {'name': 'Muy largo'}})
+        with mock.patch.object(SaaSClient, 'db_fila', return_value=self.fila), \
+                mock.patch.object(SaaSClient, 'db_escribir', side_effect=err):
+            r = self.client.post(reverse('devpanel:bases_fila'), {**self.base, 'paso': 'confirmar', 'cambios': '{"name": "x"}'})
+        self.assertContains(r, 'Muy largo')
+
+    def test_crear(self):
+        from .models import CambioBase
+        self.client.login(username='root', password='x')
+        meta = {'columnas': self.COLUMNAS, 'editable': True, 'filas': [], 'total': 0}
+        with mock.patch.object(SaaSClient, 'db_filas', return_value=meta):
+            r = self.client.post(reverse('devpanel:bases_nueva'), {
+                'servicio': self.servicio.pk, 'tabla': 'core.store', 'paso': 'revisar',
+                'campo_name': 'Sucursal 2', 'campo_active': 'false', 'campo_notes': ''})
+        valores = json.loads(r.context['revisar']['cambios_json'])
+        self.assertEqual(valores, {'name': 'Sucursal 2', 'active': False})
+        with mock.patch.object(SaaSClient, 'db_filas', return_value=meta), \
+                mock.patch.object(SaaSClient, 'db_escribir', return_value={'ok': True, 'pk': 8, 'despues': {'id': 8}}) as escribir:
+            r = self.client.post(reverse('devpanel:bases_nueva'), {
+                'servicio': self.servicio.pk, 'tabla': 'core.store', 'paso': 'confirmar', 'cambios': json.dumps(valores)})
+        self.assertEqual(r.status_code, 302)
+        escribir.assert_called_once_with('core.store', {'valores': valores}, tenant=None)
+        self.assertEqual(CambioBase.objects.get().accion, 'crear')
+
+    def test_crear_en_saas_sin_edicion(self):
+        self.client.login(username='root', password='x')
+        with mock.patch.object(SaaSClient, 'db_filas', return_value={'columnas': self.COLUMNAS, 'editable': False}):
+            r = self.client.get(reverse('devpanel:bases_nueva'), {'servicio': self.servicio.pk, 'tabla': 'core.store'})
+        self.assertEqual(r.status_code, 302)
+
+    def test_borrar_pide_escribir_el_id(self):
+        from .models import CambioBase
+        self.client.login(username='root', password='x')
+        previa = {'ok': True, 'vista_previa': True, 'pk': 7, 'afectados': {'core.store': 1, 'sales.sale': 12},
+                  'antes': {'id': 7, 'name': 'Viejo'}}
+        with mock.patch.object(SaaSClient, 'db_escribir', return_value=previa):
+            r = self.client.get(reverse('devpanel:bases_borrar'), self.base)
+        self.assertContains(r, 'sales.sale')
+        self.assertEqual(r.context['total'], 13)
+        with mock.patch.object(SaaSClient, 'db_escribir', return_value=previa) as escribir:
+            self.client.post(reverse('devpanel:bases_borrar'), {**self.base, 'confirmacion': '8'})
+        self.assertNotIn({'accion': 'borrar', 'confirmar': True}, [c.args[1] for c in escribir.call_args_list])
+        with mock.patch.object(SaaSClient, 'db_escribir', return_value={**previa, 'vista_previa': False, 'borrado': True}) as escribir:
+            r = self.client.post(reverse('devpanel:bases_borrar'), {**self.base, 'confirmacion': '7'})
+        escribir.assert_called_once_with('core.store', {'accion': 'borrar', 'confirmar': True}, tenant=None, pk='7')
+        audit = CambioBase.objects.get()
+        self.assertEqual((audit.accion, audit.afectados), ('borrar', {'core.store': 1, 'sales.sale': 12}))
+
+    def test_cliente_arma_las_rutas(self):
+        t = Tenant.objects.create(servicio=self.servicio, nombre='T', schema_name='gestt', estado='activo')
+        c = SaaSClient(self.servicio)
+        self.assertEqual(c._ruta_db('core.store', None, 7), 'db/core.store/7/')
+        self.assertEqual(c._ruta_db('core.store', t), 'tenants/gestt/db/core.store/')

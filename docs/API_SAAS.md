@@ -76,7 +76,7 @@ El SaaS debe bloquear el acceso (el agente trae `TenantSuspendidoMiddleware`).
 cuando el cliente activa un plan nuevo del mismo SaaS, el Hub **reutiliza su tenant** y la contratación anterior pasa a histórico.
 También se envía cuando el staff cambia los **límites** de un plan (Staff → Planes) a todos los tenants que lo tienen.
 
-### Inspección de la base (solo lectura) — panel dev → Explorar bases
+### Inspección y edición de la base — panel dev → Explorar bases
 
 | Endpoint | Devuelve |
 |---|---|
@@ -98,6 +98,26 @@ Filas: parámetros `q` (busca en textos, o por id si es un número), `orden` (`c
 - Campos con nombre de secreto (password, token, clave, key, cert, firma, cbu, tarjeta…) salen como `••••••`; textos recortados a 200 caracteres; archivos solo con su nombre. Nunca lista sesiones ni tokens de terceros.
 - El Hub registra cada consulta en el log de integración (usuario, tabla, filtros) **sin** el contenido.
 - `COREX_DB_INSPECTOR = False` en el settings del SaaS la apaga (responde 404).
+
+**Edición** (apagada salvo `COREX_DB_EDITABLE=1` en el entorno del SaaS; en el Hub, solo superusuarios):
+
+| Endpoint | Cuerpo | Hace |
+|---|---|---|
+| `GET db/<app.modelo>/<pk>/` | — | una fila completa (textos sin recortar) + columnas |
+| `POST db/<app.modelo>/` | `{"valores": {"campo": valor}}` | crea → `201 {"ok", "pk", "despues"}` |
+| `POST db/<app.modelo>/<pk>/` | `{"valores": {...}}` | edita → `{"ok", "pk", "cambios": {campo: {antes, despues}}}` |
+| `POST db/<app.modelo>/<pk>/` | `{"accion": "borrar"}` | vista previa → `{"vista_previa": true, "afectados": {tabla: n}, "antes"}` |
+| `POST db/<app.modelo>/<pk>/` | `{"accion": "borrar", "confirmar": true}` | borra (con cascada) |
+
+Igual con el prefijo `tenants/<schema>/`. Claves de `valores` = nombre de columna (`attname`: `cliente_id` para una FK).
+- Pasa por el ORM: `full_clean()` + `save()` / `delete()` con sus señales, en una transacción.
+- No se pueden tocar la clave primaria, los campos sensibles, archivos ni fechas automáticas.
+- En los SaaS por filas, una fila creada o editada tiene que seguir perteneciendo al tenant (si no, se revierte); al
+  crear, la FK directa al tenant se completa sola.
+- Errores de validación: `400 {"error": "Datos inválidos", "campos": {campo: mensaje}}`. Borrado bloqueado por
+  `PROTECT`: `409`. Edición apagada: `403`.
+- El Hub guarda cada cambio en `CambioBase` (quién, qué fila, valores anteriores) y pide confirmación en dos pasos;
+  para borrar hay que escribir el id.
 
 ---
 
