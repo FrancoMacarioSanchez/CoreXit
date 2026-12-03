@@ -7,6 +7,7 @@ from notificaciones import views as notificaciones_views
 from django.views.generic import RedirectView
 
 from dashboard import views as dashboard_views
+from dashboard import webhooks as dashboard_webhooks
 
 
 def ads_txt(request):
@@ -40,6 +41,7 @@ urlpatterns = [
 
     # API para que los SaaS empujen métricas / estados
     path('api/v1/', include('dashboard.api_urls')),
+    path('webhooks/mercadopago/', dashboard_webhooks.mercadopago, name='webhook_mercadopago'),
 
     # Compatibilidad con links viejos
     path('dashboard/portal/', RedirectView.as_view(pattern_name='portal:inicio', permanent=False)),

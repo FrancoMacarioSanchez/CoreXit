@@ -245,6 +245,10 @@ class Contratacion(models.Model):
     fecha_vencimiento = models.DateField()
     estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
     frecuencia_pago = models.CharField(max_length=10, choices=[('mensual', 'Mensual'), ('anual', 'Anual')], default='mensual')
+    # Suscripción de Mercado Pago (débito automático) creada desde el checkout.
+    mp_preapproval_id = models.CharField('ID de suscripción MP', max_length=64, blank=True, db_index=True)
+    mp_estado = models.CharField('Estado en Mercado Pago', max_length=20, blank=True)
+    mp_init_point = models.URLField('Link de pago MP', max_length=500, blank=True)
 
     class Meta:
         verbose_name = 'Contratación'
@@ -611,3 +615,28 @@ class EventoIntegracion(models.Model):
 
     def __str__(self):
         return f'[{self.creado:%d/%m %H:%M}] {self.get_direccion_display()} {self.accion} {"OK" if self.exito else "ERROR"}'
+
+
+class PagoMercadoPago(models.Model):
+    """Cada notificación de Mercado Pago que se procesó (suscripciones y cobros). Sirve de historial y para no
+    procesar dos veces el mismo cobro."""
+    TIPOS = [('preapproval', 'Suscripción'), ('authorized_payment', 'Cobro de la suscripción'), ('payment', 'Pago')]
+    contratacion = models.ForeignKey(Contratacion, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='pagos_mp')
+    tipo = models.CharField(max_length=20, choices=TIPOS)
+    mp_id = models.CharField('ID en Mercado Pago', max_length=64)
+    estado = models.CharField(max_length=30, blank=True)
+    monto = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    datos = models.JSONField(default=dict, blank=True)
+    aplicado = models.BooleanField(default=False, help_text='Ya se usó para activar o marcar una factura como pagada.')
+    recibido = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('tipo', 'mp_id')]
+        ordering = ['-recibido']
+        verbose_name = 'Pago de Mercado Pago'
+        verbose_name_plural = 'Pagos de Mercado Pago'
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} {self.mp_id} · {self.estado}'

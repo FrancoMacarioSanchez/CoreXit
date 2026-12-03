@@ -53,40 +53,72 @@ def auth_view(request):
 
 
 def _crear_contratacion(perfil, plan, frecuencia):
+    """Reutiliza la solicitud pendiente del mismo plan (si el cliente vuelve atrás y elige de nuevo)."""
+    c = Contratacion.objects.filter(cliente=perfil, plan=plan, estado='pendiente').order_by('-id').first()
+    vence = timezone.localdate() + timedelta(days=30 if frecuencia == 'mensual' else 365)
+    if c:
+        if c.frecuencia_pago != frecuencia:
+            c.frecuencia_pago, c.fecha_vencimiento = frecuencia, vence
+            c.mp_preapproval_id = c.mp_init_point = c.mp_estado = ''
+            c.save()
+        return c
     return Contratacion.objects.create(
-        cliente=perfil, plan=plan,
-        fecha_inicio=timezone.localdate(),
-        fecha_vencimiento=timezone.localdate() + timedelta(days=30 if frecuencia == 'mensual' else 365),
+        cliente=perfil, plan=plan, fecha_inicio=timezone.localdate(), fecha_vencimiento=vence,
         estado='pendiente', frecuencia_pago=frecuencia,
     )
 
 
+def _seguir_a_pagar(perfil, plan, frecuencia):
+    c = _crear_contratacion(perfil, plan, frecuencia)
+    if c.precio <= 0:
+        # Plan gratis: no hay nada que cobrar, se activa en el momento (y se crea el sistema).
+        from .servicios.aprovisionamiento import activar_contratacion
+        activar_contratacion(c)
+        return redirect('portal:checkout_resultado', contratacion_id=c.id)
+    return redirect('portal:checkout', contratacion_id=c.id)
+
+
+def _usuario_por_login(request, identificador, password):
+    """Ingreso con usuario o con email."""
+    identificador = (identificador or '').strip()
+    user = authenticate(request, username=identificador, password=password)
+    if user is None and '@' in identificador:
+        from django.contrib.auth.models import User
+        cand = User.objects.filter(email__iexact=identificador).order_by('id').first()
+        if cand:
+            user = authenticate(request, username=cand.username, password=password)
+    return user
+
+
 def registro_plan_view(request, plan_id, frecuencia):
     """Un visitante elige un plan en la landing: se registra (o ingresa) y va a pagar."""
-    plan = get_object_or_404(PlanServicio, id=plan_id, activo=True)
-    if frecuencia not in ('mensual', 'anual'):
+    plan = get_object_or_404(PlanServicio.objects.select_related('servicio'), id=plan_id, activo=True)
+    if frecuencia not in ('mensual', 'anual') or (frecuencia == 'anual' and plan.precio_anual <= 0):
         frecuencia = 'mensual'
     error_login = None
+    modo = 'registro'
 
     # Ya logueado como cliente: directo al checkout
     if request.user.is_authenticated and not request.user.is_staff:
         perfil, _ = ClienteProfile.objects.get_or_create(
             user=request.user, defaults={'nombre': request.user.get_full_name() or request.user.username,
                                          'email': request.user.email})
-        c = _crear_contratacion(perfil, plan, frecuencia)
-        return redirect('portal:checkout', contratacion_id=c.id)
+        return _seguir_a_pagar(perfil, plan, frecuencia)
 
     form = RegistroClienteForm()
     if request.method == 'POST':
         perfil = None
+        frecuencia = request.POST.get('frecuencia') if request.POST.get('frecuencia') in ('mensual', 'anual') else frecuencia
         if request.POST.get('tipo_accion') == 'login':
-            user = authenticate(request, username=request.POST.get('username'), password=request.POST.get('password'))
+            modo = 'login'
+            user = _usuario_por_login(request, request.POST.get('identificador') or request.POST.get('username'),
+                                      request.POST.get('password'))
             if user is None:
-                error_login = 'Usuario o contraseña incorrectos.'
+                error_login = 'Usuario/email o contraseña incorrectos.'
             elif user.is_staff:
                 error_login = 'Las cuentas del equipo CoreX no pueden contratar planes.'
             else:
-                login(request, user)
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
                 perfil, _ = ClienteProfile.objects.get_or_create(
                     user=user, defaults={'nombre': user.get_full_name() or user.username, 'email': user.email})
         else:
@@ -96,11 +128,20 @@ def registro_plan_view(request, plan_id, frecuencia):
                 login(request, perfil.user, backend='django.contrib.auth.backends.ModelBackend')
 
         if perfil:
-            c = _crear_contratacion(perfil, plan, frecuencia)
-            return redirect('portal:checkout', contratacion_id=c.id)
+            return _seguir_a_pagar(perfil, plan, frecuencia)
 
+    precio = plan.precio_mensual if frecuencia == 'mensual' else plan.precio_anual
+    ahorro = None
+    if plan.precio_anual > 0 and plan.precio_mensual > 0:
+        dif = plan.precio_mensual * 12 - plan.precio_anual
+        if dif > 0:
+            ahorro = {'monto': dif, 'porcentaje': round(dif * 100 / (plan.precio_mensual * 12))}
     return render(request, 'registro_plan.html', {
-        'form': form, 'plan': plan, 'frecuencia': frecuencia, 'error_login': error_login,
+        'form': form, 'plan': plan, 'frecuencia': frecuencia, 'error_login': error_login, 'modo': modo,
+        'precio': precio, 'gratis': precio <= 0, 'ahorro': ahorro,
+        'lineas': [ln.strip(' -•*') for ln in (plan.descripcion or '').splitlines() if ln.strip(' -•*')],
+        'otros_planes': PlanServicio.objects.filter(servicio=plan.servicio, activo=True).exclude(pk=plan.pk)
+                                            .order_by('precio_mensual')[:3],
     })
 
 

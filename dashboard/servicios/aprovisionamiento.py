@@ -195,6 +195,9 @@ def al_activar(contratacion):
         def _reactivar():
             try:
                 reactivar(tenant)
+                # Al volver a pagar se reenvía el plan (p. ej. Rumbo pasa la cuenta al plan gratis al suspender).
+                if tenant.servicio.tiene_api:
+                    SaaSClient(tenant.servicio).actualizar_plan(tenant)
             except IntegracionError as e:
                 tenant.ultimo_error = str(e)
                 tenant.save(update_fields=['ultimo_error'])

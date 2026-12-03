@@ -159,6 +159,15 @@ COREX_DOMINIO_BASE = env('COREX_DOMINIO_BASE', 'corexit.tech')
 # URL pública de este hub (se le envía a los SaaS para que sepan a dónde empujar métricas)
 COREX_HUB_URL = env('COREX_HUB_URL', 'http://127.0.0.1:8000')
 
+# Mercado Pago: suscripciones con débito automático desde el checkout (Hub → Checkout).
+# Access token de producción de la cuenta de CoreX y la clave secreta de Webhooks (Tus integraciones → Webhooks).
+MP_ACCESS_TOKEN = env('MP_ACCESS_TOKEN', '')
+MP_WEBHOOK_SECRET = env('MP_WEBHOOK_SECRET', '')
+MP_MONEDA = env('MP_MONEDA', 'ARS')
+
+# Servicios con banco global de fotos (moderación en Hub → Banco de fotos)
+BANCO_FOTOS_SERVICIOS = env_list('BANCO_FOTOS_SERVICIOS', 'gestionar')
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,

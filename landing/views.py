@@ -1,6 +1,7 @@
 from django.shortcuts import render
 
 from dashboard.models import PlanServicio
+from dashboard.servicios.planes_publicos import planes_de
 
 # Orden de los planes de GestionAR en la landing (después, por precio)
 ORDEN_GESTIONAR = ['starter', 'ecommerce', 'empresa']
@@ -30,7 +31,7 @@ def index_view(request):
 
 def facturar_view(request):
     """Landing de FacturAR: planes activos ordenados por precio (Admin → Planes)."""
-    qs = PlanServicio.objects.filter(servicio__nombre__icontains='FacturAR', activo=True).order_by('precio_mensual')
+    qs = planes_de('facturar').order_by('precio_mensual')
     planes = [{
         'plan': p,
         'lineas': [ln.strip() for ln in (p.descripcion or '').splitlines() if ln.strip()],
@@ -50,8 +51,7 @@ def _numero(valor):
 
 def gestionar_view(request):
     """Landing de GestionAR: los planes salen de la base (Admin → Planes), igual que FacturAR."""
-    qs = (PlanServicio.objects.filter(servicio__slug='gestionar', activo=True)
-          .prefetch_related('limites__metrica'))
+    qs = planes_de('gestionar').prefetch_related('limites__metrica')
     planes = []
     for p in qs:
         clave = _clave(p.nombre)
@@ -82,8 +82,7 @@ def gestionar_view(request):
 
 def nexoretail_view(request):
     """Landing de Nexo Retail (corralones). Planes desde la base: Admin → Planes del servicio «nexoretail»."""
-    qs = (PlanServicio.objects.filter(servicio__slug='nexoretail', activo=True)
-          .prefetch_related('limites__metrica').order_by('precio_mensual', 'nombre'))
+    qs = planes_de('nexoretail').prefetch_related('limites__metrica').order_by('precio_mensual', 'nombre')
     planes = []
     for p in qs:
         planes.append({

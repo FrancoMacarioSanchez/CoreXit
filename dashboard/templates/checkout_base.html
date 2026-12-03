@@ -1,0 +1,51 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoreX | {% block titulo %}Contratar{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+{% block head %}{% endblock %}
+<style>
+  body{background:#020617;color:#fff;font-family:'Inter',system-ui,sans-serif}
+  body:before{content:"";position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(60rem 30rem at 10% -10%,rgba(79,70,229,.18),transparent 60%),
+               radial-gradient(50rem 30rem at 110% 110%,rgba(16,185,129,.10),transparent 60%)}
+  .glass{background:rgba(15,23,42,.72);backdrop-filter:blur(16px);border:1px solid rgba(99,102,241,.16);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+  .lbl{display:block;font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a5b4fc;margin-bottom:.35rem}
+  .inp{width:100%;background:rgba(15,23,42,.6);border:1px solid rgba(71,85,105,.55);border-radius:.75rem;padding:.6rem .8rem;color:#fff;font-size:.9rem;transition:border-color .15s,box-shadow .15s}
+  .inp:focus{outline:none;border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.18)}
+  .inp.err{border-color:#f87171}
+  .err-txt{color:#fca5a5;font-size:.75rem;margin-top:.3rem}
+  .err-txt ul{list-style:none;padding:0;margin:0}
+  .mp{background:#009EE3}.mp:hover{background:#0087C1}
+  .paso{display:flex;align-items:center;gap:.5rem;font-size:.75rem;color:#64748b}
+  .paso b{width:1.6rem;height:1.6rem;border-radius:999px;display:grid;place-items:center;border:1px solid #334155;font-size:.72rem}
+  .paso.on{color:#e0e7ff}.paso.on b{background:#4f46e5;border-color:#6366f1;color:#fff}
+  .paso.ok{color:#6ee7b7}.paso.ok b{background:rgba(16,185,129,.15);border-color:#10b981;color:#6ee7b7}
+  .sep{flex:1;height:1px;background:#1e293b;min-width:1.5rem}
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.25rem;padding:.25rem;background:rgba(2,6,23,.7);border:1px solid #1e293b;border-radius:.8rem}
+  .seg a,.seg button{padding:.5rem .6rem;border-radius:.6rem;font-size:.78rem;font-weight:600;color:#94a3b8;text-align:center;transition:all .15s}
+  .seg .on{background:#4f46e5;color:#fff;box-shadow:0 2px 10px rgba(79,70,229,.35)}
+  .chk{display:flex;gap:.55rem;align-items:flex-start;font-size:.85rem;color:#cbd5e1}
+  .chk svg{flex:none;margin-top:.15rem;color:#34d399}
+</style>
+</head>
+<body class="min-h-screen relative py-8 px-4">
+  <div class="relative max-w-5xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <a href="/" class="text-lg font-black tracking-tight">Core<span class="text-indigo-400">X</span></a>
+      <div class="hidden sm:flex items-center gap-2 w-[26rem]">
+        {% with p=paso|default:1 %}
+        <span class="paso {% if p == 1 %}on{% elif p > 1 %}ok{% endif %}"><b>{% if p > 1 %}✓{% else %}1{% endif %}</b>Cuenta</span><span class="sep"></span>
+        <span class="paso {% if p == 2 %}on{% elif p > 2 %}ok{% endif %}"><b>{% if p > 2 %}✓{% else %}2{% endif %}</b>Pago</span><span class="sep"></span>
+        <span class="paso {% if p == 3 %}on{% endif %}"><b>3</b>Listo</span>
+        {% endwith %}
+      </div>
+    </div>
+    {% block contenido %}{% endblock %}
+    <p class="text-center text-[11px] text-slate-600 mt-8">Pagos procesados por Mercado Pago · CoreX no guarda los datos de tu tarjeta</p>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

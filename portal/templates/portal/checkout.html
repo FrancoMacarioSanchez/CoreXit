@@ -1,99 +1,65 @@
-{% load corex %}{% load static %}
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CoreX | Confirmar Suscripción</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background-color: #020617;
-            color: #ffffff;
-            font-family: 'Inter', system-ui, sans-serif;
-        }
-        .glass-panel {
-            background: rgba(15, 23, 42, 0.7);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(59, 130, 246, 0.15);
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
-        }
-        /* Color oficial de Mercado Pago para el botón */
-        .mp-blue {
-            background-color: #009EE3;
-        }
-        .mp-blue:hover {
-            background-color: #0087C1;
-        }
-    </style>
-</head>
-<body class="min-h-screen w-screen flex items-center justify-center relative py-10 px-4">
-    
-    <div class="w-full max-w-md glass-panel p-8 rounded-2xl">
-        <div class="text-center mb-6">
-            <h1 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-white">Confirmar Suscripción</h1>
-            <p class="text-slate-400 text-xs mt-1">Revisá los detalles de tu contratación</p>
-        </div>
+{% extends "checkout_base.html" %}
+{% load corex %}
+{% block titulo %}Pagar · {{ plan.servicio.nombre }} {{ plan.nombre }}{% endblock %}
+{% block contenido %}
+<div class="glass rounded-2xl overflow-hidden grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+  <aside class="bg-slate-950/50 p-7 md:p-8 border-b md:border-b-0 md:border-r border-slate-800">
+    {% with frecuencia=contratacion.frecuencia_pago %}{% include "_resumen_plan.html" %}{% endwith %}
+  </aside>
+  <section class="p-7 md:p-9">
+    <h1 class="text-xl font-bold">Confirmá y pagá</h1>
+    <p class="text-slate-400 text-xs mt-1">Hola {{ perfil.nombre|default:request.user.username }}, revisá el resumen antes de ir a Mercado Pago.</p>
 
-        {% if messages %}
-            {% for message in messages %}
-                <div class="bg-red-500/10 border border-red-500/30 text-red-400 p-3 rounded-xl mb-4 text-sm text-center">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endif %}
+    {% if messages %}{% for m in messages %}<div class="mt-5 bg-red-500/10 border border-red-500/30 text-red-300 p-3 rounded-xl text-sm">{{ m }}</div>{% endfor %}{% endif %}
 
-        <!-- Resumen de Compra -->
-        <div class="bg-slate-900/60 border border-slate-700/50 rounded-xl p-5 mb-6">
-            <h2 class="text-sm font-semibold text-slate-200 mb-4 border-b border-slate-700/50 pb-3">Resumen de Contratación</h2>
-            
-            <div class="flex justify-between items-center mb-3">
-                <span class="text-xs font-mono text-slate-400">SERVICIO</span>
-                <span class="text-sm text-white font-medium">{{ contratacion.plan.servicio.nombre }}</span>
-            </div>
-            
-            <div class="flex justify-between items-center mb-3">
-                <span class="text-xs font-mono text-slate-400">PLAN</span>
-                <span class="text-sm text-blue-400 font-semibold">{{ plan.nombre }}</span>
-            </div>
+    <form method="post" class="mt-6">
+      {% csrf_token %}
+      {% if plan.precio_anual > 0 and plan.precio_mensual > 0 %}
+      <div class="lbl">Frecuencia de pago</div>
+      <div class="seg">
+        <button name="accion" value="mensual" class="{% if contratacion.frecuencia_pago == 'mensual' %}on{% endif %}">Mensual · {{ plan.precio_mensual|pesos:0 }}</button>
+        <button name="accion" value="anual" class="{% if contratacion.frecuencia_pago == 'anual' %}on{% endif %}">Anual · {{ plan.precio_anual|pesos:0 }}{% if ahorro %} <span class="text-[10px] text-emerald-300">-{{ ahorro.porcentaje }}%</span>{% endif %}</button>
+      </div>
+      {% endif %}
+    </form>
 
-            <div class="flex justify-between items-center mb-3">
-                <span class="text-xs font-mono text-slate-400">FRECUENCIA</span>
-                <span class="text-sm text-white capitalize">{{ contratacion.frecuencia_pago }}</span>
-            </div>
-            
-            <div class="flex justify-between items-center mt-4 pt-3 border-t border-slate-700/50">
-                <span class="text-sm font-semibold text-slate-300">Total a pagar</span>
-                <span class="text-2xl font-bold text-emerald-400">{{ precio|pesos:2 }}</span>
-            </div>
-        </div>
-
-        <!-- Botón de Pago -->
-        <form method="post">
-            {% csrf_token %}
-            {% if link_pago %}
-                <button type="submit" class="w-full mp-blue text-white font-semibold py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(0,158,227,0.3)] text-sm flex items-center justify-center gap-2">
-                    <!-- Ícono de tarjeta -->
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                        <path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4zm2-1a1 1 0 0 0-1 1v1h14V4a1 1 0 0 0-1-1H2zm13 4H1v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7z"/>
-                        <path d="M2 10a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-1z"/>
-                    </svg>
-                    Pagar con Mercado Pago
-                </button>
-            {% else %}
-                <button type="button" disabled class="w-full bg-slate-800 text-slate-500 font-semibold py-3.5 rounded-xl cursor-not-allowed text-sm">
-                    Link de pago no disponible
-                </button>
-            {% endif %}
-        </form>
-
-        <!-- Botón de cancelación -->
-        <div class="text-center mt-5">
-            <a href="{% url 'portal:servicios' %}" class="text-xs text-slate-500 hover:text-slate-300 transition-colors">
-                ← Cancelar y volver al panel
-            </a>
-        </div>
+    <div class="mt-6 rounded-xl border border-slate-800 bg-slate-900/50 divide-y divide-slate-800 text-sm">
+      <div class="flex justify-between p-4"><span class="text-slate-400">Servicio</span><span>{{ plan.servicio.nombre }} · {{ plan.nombre }}</span></div>
+      <div class="flex justify-between p-4"><span class="text-slate-400">Facturado a</span><span class="text-right">{{ perfil.empresa|default:perfil.nombre }}{% if perfil.cuit_cuil %}<br><span class="text-xs text-slate-500">CUIT {{ perfil.cuit_cuil }}</span>{% endif %}</span></div>
+      <div class="flex justify-between p-4"><span class="text-slate-400">Primer cobro</span><span>Hoy</span></div>
+      <div class="flex justify-between p-4"><span class="text-slate-400">Próximo débito</span><span>{{ proximo_cobro|date:"d/m/Y" }}</span></div>
+      <div class="flex justify-between items-center p-4"><span class="font-semibold">Total hoy</span><span class="text-2xl font-black text-emerald-400">{{ precio|pesos:2 }}</span></div>
     </div>
 
-</body>
-</html>
+    <form method="post" class="mt-6" id="pagar">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="pagar">
+      <label class="lbl" for="email_mp">Email de tu cuenta de Mercado Pago</label>
+      <input class="inp" type="email" id="email_mp" name="email_mp" value="{{ email_mp }}" required>
+      <p class="text-[11px] text-slate-500 mt-1">Tiene que ser el mismo email con el que entrás a Mercado Pago, si no la suscripción no se puede aprobar.</p>
+      {% if puede_pagar %}
+      <button type="submit" id="btn" class="mt-6 w-full mp text-white font-semibold py-3.5 rounded-xl transition shadow-[0_0_24px_rgba(0,158,227,.3)] text-sm flex items-center justify-center gap-2 disabled:opacity-60">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4zm2-1a1 1 0 0 0-1 1v1h14V4a1 1 0 0 0-1-1H2zm13 4H1v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7z"/></svg>
+        <span id="btn-txt">Pagar con Mercado Pago</span>
+      </button>
+      {% else %}
+      <div class="mt-6 bg-amber-500/10 border border-amber-500/30 text-amber-200 p-3 rounded-xl text-sm">El pago online todavía no está habilitado para este plan. Te contactamos para completar el alta.</div>
+      {% endif %}
+    </form>
+    <div class="flex justify-between mt-5 text-xs">
+      <a href="{% url 'portal:servicios' %}" class="text-slate-500 hover:text-white">← Volver a mis servicios</a>
+      {% if contratacion.estado == 'pendiente' %}
+      <form method="post" action="{% url 'portal:cancelar_solicitud' contratacion.id %}">{% csrf_token %}<button class="text-slate-500 hover:text-red-300">Cancelar solicitud</button></form>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('pagar').addEventListener('submit', e => {
+    const f = e.target; if (!f.checkValidity()) { e.preventDefault(); f.reportValidity(); return; }
+    const b = document.getElementById('btn'); if (b) { b.disabled = true; document.getElementById('btn-txt').textContent = 'Abriendo Mercado Pago…'; }
+  });
+</script>
+{% endblock %}

@@ -140,6 +140,15 @@ class SaaSClient:
             'limites': plan.limites_dict() if plan else {},
         }, tenant=tenant)
 
+    # ---------------------------------------------- banco global de fotos (GestionAR)
+    def fotos_banco(self, estado='pendiente', q='', limite=100):
+        return self._request('GET', 'fotos/', 'fotos_banco', params={'estado': estado, 'q': q, 'limite': limite},
+                             resumen_log=lambda d: f"{len(d.get('fotos', []))} fotos ({estado})")
+
+    def moderar_foto(self, pk, accion, **datos):
+        return self._request('POST', f'fotos/{int(pk)}/{accion}/', f'foto_{accion}', payload=datos,
+                             resumen_log=lambda d: f"foto {pk} {d.get('estado', '')}")
+
     # ---------------------------------------------- inspección de la base (solo lectura)
     # Lo que devuelve el SaaS NO se guarda en el log: solo quién consultó qué tabla (URL con filtros) y cuántas filas.
     def db_tablas(self, tenant=None):

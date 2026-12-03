@@ -1,0 +1,32 @@
+{% load corex %}
+<div class="text-[11px] font-bold tracking-[.2em] uppercase text-indigo-400">{{ plan.servicio.nombre }}</div>
+<h2 class="text-2xl font-black mt-1">Plan {{ plan.nombre }}</h2>
+<div class="mt-5">
+  {% if precio <= 0 %}
+    <div class="text-4xl font-black text-emerald-400">Gratis</div>
+    <p class="text-xs text-slate-400 mt-1">Sin tarjeta. Podés pasarte a un plan pago cuando quieras.</p>
+  {% else %}
+    <div class="flex items-end gap-1">
+      <span class="text-4xl font-black text-emerald-400">{{ precio|pesos:0 }}</span>
+      <span class="text-sm text-slate-400 mb-1">/ {% if frecuencia == 'anual' %}año{% else %}mes{% endif %}</span>
+    </div>
+    {% if frecuencia == 'anual' and ahorro %}
+      <p class="text-xs text-emerald-300 mt-1">Ahorrás {{ ahorro.monto|pesos:0 }} ({{ ahorro.porcentaje }}%) frente al pago mensual</p>
+    {% elif frecuencia == 'mensual' and ahorro %}
+      <p class="text-xs text-slate-400 mt-1">Pagando anual ahorrás {{ ahorro.porcentaje }}%</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% if lineas %}
+<ul class="mt-6 space-y-2.5">
+  {% for l in lineas %}<li class="chk"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>{{ l }}</li>{% endfor %}
+</ul>
+{% endif %}
+<div class="mt-6 pt-5 border-t border-slate-700/50 grid gap-2 text-xs text-slate-400">
+  {% if precio > 0 %}
+  <div class="flex gap-2"><span>🔁</span><span>Débito automático {% if frecuencia == 'anual' %}una vez por año{% else %}todos los meses{% endif %} con Mercado Pago (tarjeta o dinero en cuenta).</span></div>
+  <div class="flex gap-2"><span>✋</span><span>Sin permanencia: cancelás cuando quieras desde tu cuenta de Mercado Pago.</span></div>
+  {% endif %}
+  <div class="flex gap-2"><span>🧾</span><span>Factura electrónica a tu nombre todos los períodos.</span></div>
+  <div class="flex gap-2"><span>⚡</span><span>Tu sistema se crea automáticamente {% if precio > 0 %}apenas se acredita el pago{% else %}al crear la cuenta{% endif %}.</span></div>
+</div>

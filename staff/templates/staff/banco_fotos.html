@@ -1,0 +1,67 @@
+{% extends "staff/base.html" %}
+{% block title %}Banco de fotos | CoreX Staff{% endblock %}
+{% block header_title %}Banco de fotos{% endblock %}
+{% block content %}
+<style>
+  .bf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
+  .bf-img{aspect-ratio:1;background:#fff;border-radius:.75rem;overflow:hidden;display:grid;place-items:center}
+  .bf-img img{width:100%;height:100%;object-fit:contain}
+</style>
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
+    <a href="?estado=pendiente" class="px-3 py-1.5 rounded-lg {% if estado == 'pendiente' %}bg-white dark:bg-slate-900 shadow font-semibold{% endif %}">Pendientes{% if pendientes %} <span class="badge badge-warn ml-1">{{ pendientes }}</span>{% endif %}</a>
+    <a href="?estado=aprobada" class="px-3 py-1.5 rounded-lg {% if estado == 'aprobada' %}bg-white dark:bg-slate-900 shadow font-semibold{% endif %}">Aprobadas</a>
+    <a href="?estado=rechazada" class="px-3 py-1.5 rounded-lg {% if estado == 'rechazada' %}bg-white dark:bg-slate-900 shadow font-semibold{% endif %}">Rechazadas</a>
+  </div>
+  <form method="get" class="flex gap-2"><input type="hidden" name="estado" value="{{ estado }}">
+    <input class="input" name="q" value="{{ q }}" placeholder="EAN, producto o comercio"><button class="btn btn-ghost btn-sm">Buscar</button></form>
+</div>
+<p class="text-sm text-slate-500 mb-5">Los comercios suben EAN + nombre + foto. Mientras está pendiente, solo la usa el comercio que la subió; al aprobarla, todas las tiendas la usan para los productos con ese código de barras que no tienen foto propia. Si ya había una aprobada para el mismo EAN, la nueva la reemplaza.</p>
+
+{% for e in errores %}<div class="card card-pad mb-4 text-sm text-red-600">{{ e }}</div>{% endfor %}
+{% if sin_servicios %}<div class="card card-pad text-sm">No hay ningún servicio con banco de fotos y API configurada (GestionAR). Revisá su api_url y api_token en Servicios.</div>{% endif %}
+
+{% for b in bloques %}
+  {% if bloques|length > 1 %}<h2 class="font-semibold mb-3">{{ b.servicio.nombre }}</h2>{% endif %}
+  {% if b.fotos %}
+  <div class="bf-grid mb-8">
+    {% for f in b.fotos %}
+    <div class="card card-pad space-y-3">
+      <a href="{{ f.foto }}" target="_blank" class="bf-img block"><img src="{{ f.foto }}" alt="{{ f.nombre }}" loading="lazy"></a>
+      <div class="text-xs text-slate-500 flex justify-between gap-2"><span>{{ f.comercio.nombre|default:"—" }}{% if f.subida_por %} · {{ f.subida_por }}{% endif %}</span><span>{{ f.creada|slice:":10" }}</span></div>
+      {% if f.hay_aprobada and estado == 'pendiente' %}<div class="text-xs text-amber-600">Ya hay una foto aprobada para este EAN: si aprobás esta, la reemplaza.</div>{% endif %}
+      {% if estado == 'pendiente' %}
+      <form method="post" class="space-y-2">{% csrf_token %}
+        <input type="hidden" name="servicio" value="{{ b.servicio.pk }}"><input type="hidden" name="foto" value="{{ f.id }}">
+        <input class="input text-sm" name="nombre" value="{{ f.nombre }}" title="Nombre (podés corregirlo antes de aprobar)">
+        <input class="input text-sm font-mono" name="ean" value="{{ f.ean }}" title="EAN">
+        <div class="flex gap-2">
+          <button name="accion" value="aprobar" class="btn btn-sm flex-1">Aprobar</button>
+          <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="this.closest('form').querySelector('.rechazo').classList.toggle('hidden')">Rechazar…</button>
+        </div>
+        <div class="rechazo hidden space-y-2">
+          <input class="input text-sm" name="motivo" placeholder="Motivo (lo ve el comercio)" list="motivos">
+          <button name="accion" value="rechazar" class="btn btn-sm w-full !bg-red-600">Confirmar rechazo</button>
+        </div>
+      </form>
+      {% else %}
+      <div><div class="font-medium">{{ f.nombre }}</div><div class="font-mono text-xs text-slate-500">{{ f.ean }}</div>
+        {% if f.motivo_rechazo %}<div class="text-xs text-red-500 mt-1">{{ f.motivo_rechazo }}</div>{% endif %}
+        {% if f.revisada_por %}<div class="text-xs text-slate-400 mt-1">Revisó {{ f.revisada_por }}</div>{% endif %}</div>
+      {% if estado == 'aprobada' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="servicio" value="{{ b.servicio.pk }}"><input type="hidden" name="foto" value="{{ f.id }}">
+        <input type="hidden" name="motivo" value="Dada de baja por CoreX"><button name="accion" value="rechazar" class="text-xs text-red-500 hover:underline">Dar de baja</button></form>
+      {% elif estado == 'rechazada' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="servicio" value="{{ b.servicio.pk }}"><input type="hidden" name="foto" value="{{ f.id }}">
+        <button name="accion" value="aprobar" class="text-xs text-indigo-500 hover:underline">Aprobar igual</button></form>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card card-pad text-sm text-slate-500 mb-8">{% if estado == 'pendiente' %}No hay fotos esperando revisión. 🎉{% else %}No hay fotos en este estado.{% endif %}</div>
+  {% endif %}
+{% endfor %}
+<datalist id="motivos"><option value="Foto borrosa o de baja calidad"><option value="No corresponde al producto del EAN"><option value="Tiene marcas de agua, texto o precios"><option value="Fondo inadecuado: usá fondo blanco o liso"></datalist>
+{% endblock %}

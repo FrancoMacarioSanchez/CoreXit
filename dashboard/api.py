@@ -183,3 +183,33 @@ def crear_ticket(request, servicio, payload):
         tenant=tenant, cliente=tenant.cliente if tenant and tenant.cliente_id else None)
     _log(servicio, 'ticket', True, json.dumps({'ticket': ticket.pk, 'referencia': referencia}, ensure_ascii=False), tenant=tenant)
     return JsonResponse({'ok': True, 'ticket': ticket.pk, 'nuevo': True}, status=201)
+
+
+@require_http_methods(['GET', 'OPTIONS'])
+def planes_publicos(request, servicio):
+    """
+    Planes activos de un servicio para mostrar en su landing (público, sin token):
+        GET /api/v1/planes/<servicio>/   ->  {"servicio": ..., "planes": [...]}
+    Cada plan trae el link para contratarlo en el Hub (registro + pago).
+    """
+    from django.core.cache import cache
+
+    from .servicios.planes_publicos import a_json, buscar_servicio
+
+    clave = f'planes-publicos:{servicio.lower()}'
+    datos = cache.get(clave)
+    if datos is None:
+        s = buscar_servicio(servicio)
+        if s is None:
+            respuesta = _error('No existe ese servicio.', 404)
+            respuesta['Access-Control-Allow-Origin'] = '*'
+            return respuesta
+        base = request.build_absolute_uri('/').rstrip('/')
+        planes = s.planes.filter(activo=True).prefetch_related('limites__metrica').order_by('precio_mensual', 'nombre')
+        datos = {'ok': True, 'servicio': {'nombre': s.nombre, 'slug': s.slug, 'color': s.color},
+                 'planes': [a_json(p, base) for p in planes]}
+        cache.set(clave, datos, 300)
+    respuesta = JsonResponse(datos)
+    respuesta['Access-Control-Allow-Origin'] = '*'
+    respuesta['Cache-Control'] = 'public, max-age=300'
+    return respuesta

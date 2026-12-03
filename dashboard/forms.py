@@ -23,7 +23,9 @@ class EstiloMixin:
 
 # ----------------------------------------------------------------- registro
 class RegistroClienteForm(forms.ModelForm):
-    username = forms.CharField(max_length=150, required=True, label="Nombre de usuario")
+    """Alta de cliente desde la landing. El usuario es opcional: si no lo elige se arma con el email
+    (también se puede ingresar con el email)."""
+    username = forms.CharField(max_length=150, required=False, label="Nombre de usuario")
     password = forms.CharField(widget=forms.PasswordInput, required=True, label="Contraseña")
     aceptar_terminos = forms.BooleanField(required=True, label="Acepto los Términos y Condiciones de CoreX")
 
@@ -33,27 +35,50 @@ class RegistroClienteForm(forms.ModelForm):
         labels = {'cuit_cuil': 'CUIT / CUIL', 'empresa': 'Nombre de la Empresa o Razón Social'}
         widgets = {'domicilio_fiscal': forms.Textarea(attrs={'rows': 2})}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['nombre'].required = True
+        self.fields['cuit_cuil'].required = True
+
     def clean_username(self):
-        username = self.cleaned_data['username'].strip()
-        if User.objects.filter(username__iexact=username).exists():
+        username = (self.cleaned_data.get('username') or '').strip()
+        if username and User.objects.filter(username__iexact=username).exists():
             raise forms.ValidationError('Ese nombre de usuario ya está en uso.')
         return username
 
     def clean_email(self):
-        email = (self.cleaned_data.get('email') or '').strip()
+        email = (self.cleaned_data.get('email') or '').strip().lower()
         if not email:
             raise forms.ValidationError('El email es obligatorio.')
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('Ya hay una cuenta con ese email. Ingresá con «Ya tengo cuenta».')
         return email
+
+    def clean_cuit_cuil(self):
+        cuit = ''.join(ch for ch in (self.cleaned_data.get('cuit_cuil') or '') if ch.isdigit())
+        if len(cuit) != 11:
+            raise forms.ValidationError('El CUIT/CUIL tiene 11 números.')
+        return f'{cuit[:2]}-{cuit[2:10]}-{cuit[10]}'
 
     def clean_password(self):
         password = self.cleaned_data['password']
         validate_password(password)
         return password
 
+    @staticmethod
+    def usuario_libre(base):
+        base = ''.join(ch for ch in base.lower() if ch.isalnum() or ch in '._-')[:140] or 'cliente'
+        nombre, n = base, 1
+        while User.objects.filter(username__iexact=nombre).exists():
+            n += 1
+            nombre = f'{base}{n}'
+        return nombre
+
     def save(self, commit=True):
+        email = self.cleaned_data['email']
         user = User.objects.create_user(
-            username=self.cleaned_data['username'],
-            email=self.cleaned_data['email'],
+            username=self.cleaned_data.get('username') or self.usuario_libre(email.split('@')[0]),
+            email=email,
             password=self.cleaned_data['password'],
             first_name=(self.cleaned_data.get('nombre') or '')[:150],
         )

@@ -1,8 +1,11 @@
 """Portal del cliente: solo ve lo suyo (servicios, consumo, facturas, soporte, datos fiscales)."""
+from datetime import timedelta
+
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from dashboard.forms import MensajeForm, PerfilFiscalForm, TicketClienteForm
@@ -132,15 +135,70 @@ def contratar(request):
 
 @cliente_required
 def checkout(request, contratacion_id):
+    from dashboard.servicios import mercadopago as mp
     perfil = _perfil(request)
-    c = get_object_or_404(Contratacion, id=contratacion_id, cliente=perfil, estado__in=['pendiente', 'suspendido'])
+    c = get_object_or_404(Contratacion.objects.select_related('plan__servicio'), id=contratacion_id, cliente=perfil,
+                          estado__in=['pendiente', 'suspendido'])
+    plan = c.plan
+    email_mp = request.POST.get('email_mp', '').strip() or perfil.email or request.user.email
     if request.method == 'POST':
-        if c.link_pago:
-            return redirect(c.link_pago)
-        messages.error(request, 'Este plan todavía no tiene link de pago. Te contactamos a la brevedad.')
-        return redirect('portal:servicios')
+        accion = request.POST.get('accion', 'pagar')
+        if accion in ('mensual', 'anual') and accion != c.frecuencia_pago:
+            if accion == 'anual' and plan.precio_anual <= 0:
+                messages.error(request, 'Este plan no tiene pago anual.')
+            else:
+                c.frecuencia_pago = accion
+                c.fecha_vencimiento = timezone.localdate() + timedelta(days=30 if accion == 'mensual' else 365)
+                c.mp_preapproval_id = c.mp_init_point = c.mp_estado = ''
+                c.save()
+            return redirect('portal:checkout', contratacion_id=c.id)
+        if accion == 'pagar':
+            if c.precio <= 0:
+                from dashboard.servicios.aprovisionamiento import activar_contratacion
+                activar_contratacion(c)
+                return redirect('portal:checkout_resultado', contratacion_id=c.id)
+            if mp.configurado():
+                try:
+                    vuelta = request.build_absolute_uri(reverse('portal:checkout_resultado', args=[c.id]))
+                    return redirect(mp.crear_suscripcion(c, email_mp, vuelta))
+                except mp.ErrorMP as e:
+                    messages.error(request, f'No pudimos iniciar el pago: {e}')
+                    return redirect('portal:checkout', contratacion_id=c.id)
+            if c.link_pago:
+                return redirect(c.link_pago)
+            messages.error(request, 'Este plan todavía no tiene medio de pago configurado. Te contactamos a la brevedad.')
+            return redirect('portal:servicios')
+    ahorro = None
+    if plan and plan.precio_anual > 0 and plan.precio_mensual > 0:
+        dif = plan.precio_mensual * 12 - plan.precio_anual
+        if dif > 0:
+            ahorro = {'monto': dif, 'porcentaje': round(dif * 100 / (plan.precio_mensual * 12))}
     return render(request, 'portal/checkout.html', {
-        'contratacion': c, 'plan': c.plan, 'link_pago': c.link_pago, 'precio': c.precio,
+        'contratacion': c, 'plan': plan, 'precio': c.precio, 'perfil': perfil, 'email_mp': email_mp, 'paso': 2,
+        'puede_pagar': mp.configurado() or bool(c.link_pago), 'ahorro': ahorro,
+        'lineas': [ln.strip(' -•*') for ln in (plan.descripcion or '').splitlines() if ln.strip(' -•*')] if plan else [],
+        'proximo_cobro': timezone.localdate() + timedelta(days=30 if c.frecuencia_pago == 'mensual' else 365),
+    })
+
+
+@cliente_required
+def checkout_resultado(request, contratacion_id):
+    """Página de regreso desde Mercado Pago. Consulta el estado real (el webhook puede llegar un poco después)."""
+    from dashboard.servicios import mercadopago as mp
+    perfil = _perfil(request)
+    c = get_object_or_404(Contratacion.objects.select_related('plan__servicio'), id=contratacion_id, cliente=perfil)
+    if c.estado != 'activo':
+        c = mp.sincronizar_contratacion(c)
+    if c.estado == 'activo':
+        estado = 'listo'
+    elif c.mp_estado in ('cancelled',) or request.GET.get('status') in ('rejected', 'cancelled', 'failure'):
+        estado = 'fallo'
+    else:
+        estado = 'esperando'
+    tenant = getattr(c, 'tenant', None)
+    return render(request, 'portal/checkout_resultado.html', {
+        'contratacion': c, 'plan': c.plan, 'estado': estado, 'tenant': tenant, 'paso': 3 if estado == 'listo' else 2,
+        'intentos': int(request.GET.get('i', '0') or 0) + 1,
     })
 
 

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import planes_views, views
+from . import banco_fotos_views, planes_views, views
 
 app_name = 'staff'
 
@@ -19,4 +19,5 @@ urlpatterns = [
     path('soporte/', views.soporte, name='soporte'),
     path('tickets/<int:ticket_id>/', views.ticket, name='ticket'),
     path('tareas/', views.tareas, name='tareas'),
+    path('banco-de-fotos/', banco_fotos_views.banco_fotos, name='banco_fotos'),
 ]
