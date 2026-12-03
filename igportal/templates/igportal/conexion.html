@@ -1,12 +1,13 @@
 {% extends "staff/base.html" %}
-{% block title %}Conexión de Instagram | CoreX{% endblock %}
-{% block header_title %}Conexión de Instagram{% endblock %}
+{% block title %}{% if config.pk %}{{ config.etiqueta }}{% else %}Nueva cuenta{% endif %} · Instagram | CoreX{% endblock %}
+{% block header_title %}{% if config.pk %}Cuenta {{ config.etiqueta }}{% else %}Agregar cuenta de Instagram{% endif %}{% endblock %}
+{% block header_actions %}<a href="{% url 'igportal:conexion' %}" class="btn btn-ghost btn-sm">← Cuentas</a>{% endblock %}
 
 {% block content %}
 {% include "igportal/_tabs.html" with activa="conexion" %}
 <div class="grid lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6">
-        <div class="card card-pad">
+        {% if config.pk %}<div class="card card-pad">
             <div class="flex items-center justify-between gap-4">
                 <div>
                     <h3 class="card-title">Estado</h3>
@@ -25,13 +26,20 @@
                 <form method="post" onsubmit="return confirm('¿Borrar el token y desconectar la cuenta?')">{% csrf_token %}<button class="btn btn-danger btn-sm" name="accion" value="desconectar">Desconectar</button></form>
             </div>
             {% endif %}
-        </div>
+        </div>{% endif %}
 
         <form method="post" class="card card-pad space-y-5">
             {% csrf_token %}
             <input type="hidden" name="accion" value="guardar">
             <h3 class="card-title">Datos de la cuenta</h3>
             {{ form.non_field_errors }}
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div><label class="label">{{ form.nombre.label }}</label>{{ form.nombre }}{{ form.nombre.errors }}
+                    <p class="text-xs muted mt-1">{{ form.nombre.help_text }}</p></div>
+                <div><label class="label">{{ form.servicio.label }}</label>{{ form.servicio }}{{ form.servicio.errors }}
+                    <p class="text-xs muted mt-1">{{ form.servicio.help_text }}</p></div>
+            </div>
+            <label class="flex items-center gap-2 text-sm">{{ form.activa }} Activa <span class="muted">· {{ form.activa.help_text }}</span></label>
             <div><label class="label">{{ form.access_token.label }}</label>{{ form.access_token }}{{ form.access_token.errors }}
                 <p class="text-xs muted mt-1">{{ form.access_token.help_text }}</p></div>
             <div class="grid sm:grid-cols-2 gap-4">
@@ -40,8 +48,17 @@
                 <div><label class="label">Servidor de la API</label>{{ form.api_host }}{{ form.api_host.errors }}</div>
                 <div><label class="label">Versión de la API</label>{{ form.api_version }}{{ form.api_version.errors }}</div>
             </div>
-            <button class="btn btn-primary">Guardar</button>
+            <button class="btn btn-primary">{% if config.pk %}Guardar{% else %}Agregar cuenta{% endif %}</button>
         </form>
+
+        {% if config.pk %}
+        <form method="post" class="card card-pad flex flex-wrap items-center justify-between gap-4"
+              onsubmit="return confirm('¿Eliminar la cuenta {{ config.etiqueta|escapejs }} del Hub? Las publicaciones ya hechas se conservan en el historial.')">
+            {% csrf_token %}
+            <div><h3 class="card-title">Eliminar cuenta</h3><p class="text-sm muted mt-1">Se borra del Hub con su token. No afecta a la cuenta en Instagram.</p></div>
+            <button class="btn btn-danger btn-sm" name="accion" value="eliminar">Eliminar</button>
+        </form>
+        {% endif %}
     </div>
 
     <div class="card card-pad h-fit text-sm space-y-3">
@@ -53,12 +70,14 @@
             <li>Pegá el token acá. Es de larga duración (60 días): renovalo desde esta pantalla antes de que venza.</li>
         </ol>
         <p class="text-xs muted">Mientras la app de Meta esté en modo desarrollo solo funciona con cuentas probadoras. Para otras cuentas hay que pasar la revisión de Meta.</p>
-        <p class="text-xs muted">En producción podés definir el token en la variable de entorno <code>INSTAGRAM_ACCESS_TOKEN</code> en lugar de guardarlo en la base.</p>
+        <p class="text-xs muted">Para conectar otra cuenta repetí estos pasos con esa cuenta (o agregala como probadora en la misma app de Meta) y pegá su token en una cuenta nueva del Hub.</p>
+        <p class="text-xs muted">La variable de entorno <code>INSTAGRAM_ACCESS_TOKEN</code>, si existe, se usa solo para la primera cuenta.</p>
     </div>
 </div>
 <style>
     form .input, form select, form textarea, form input { width: 100%; }
-    form input[type=text], form input[type=password], form input[type=number] {
+    form input[type=checkbox] { width: auto; }
+    form input[type=text], form input[type=password], form input[type=number], form select {
         border-radius: .75rem; border: 1px solid rgb(148 163 184 / .35); background: transparent; padding: .5rem .75rem; font-size: .875rem; }
     form .errorlist { list-style: none; padding: 0; margin: .25rem 0 0; color: #ef4444; font-size: .75rem; }
 </style>

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django import forms
+from django.db import models
 from django.utils import timezone
 
 from .models import ConfiguracionInstagram, PublicacionInstagram
@@ -16,8 +17,27 @@ class PublicacionForm(forms.ModelForm):
 
     class Meta:
         model = PublicacionInstagram
-        fields = ['tipo', 'media_url', 'caption', 'programada_para']
+        fields = ['cuenta', 'tipo', 'media_url', 'caption', 'programada_para']
         widgets = {'caption': forms.Textarea(attrs={'rows': 5, 'maxlength': 2200})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cuentas = ConfiguracionInstagram.objects.filter(activa=True).select_related('servicio')
+        if self.instance.cuenta_id:   # si la cuenta se desactivó, igual se muestra la que tenía
+            cuentas = ConfiguracionInstagram.objects.filter(models.Q(activa=True) | models.Q(pk=self.instance.cuenta_id))
+        self.fields['cuenta'].queryset = cuentas
+        self.fields['cuenta'].required = False   # con una sola cuenta se elige sola (ver clean_cuenta)
+        self._cuentas = cuentas
+        self.fields['cuenta'].empty_label = None if cuentas.count() == 1 else '— Elegí la cuenta —'
+        self.fields['cuenta'].label_from_instance = lambda c: f'{c.etiqueta}' + (f' · {c.servicio}' if c.servicio_id else ' · CoreX')
+
+    def clean_cuenta(self):
+        cuenta = self.cleaned_data.get('cuenta')
+        if cuenta is None:
+            if self._cuentas.count() == 1:
+                return self._cuentas.first()
+            raise forms.ValidationError('Elegí en qué cuenta se publica.')
+        return cuenta
 
     def clean_media_url(self):
         url = self.cleaned_data['media_url'].strip()
@@ -51,7 +71,12 @@ class ConexionForm(forms.ModelForm):
 
     class Meta:
         model = ConfiguracionInstagram
-        fields = ['ig_user_id', 'api_host', 'api_version']
+        fields = ['nombre', 'servicio', 'activa', 'ig_user_id', 'api_host', 'api_version']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['servicio'].empty_label = 'CoreX (marca principal)'
+
 
     def clean_api_host(self):
         host = self.cleaned_data['api_host'].strip().rstrip('/')

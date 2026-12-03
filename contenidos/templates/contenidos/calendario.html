@@ -1,0 +1,113 @@
+{% extends "staff/base.html" %}
+{% block title %}Plan de contenidos | CoreX{% endblock %}
+{% block header_title %}Plan de contenidos{% endblock %}
+{% block header_actions %}<a href="{% url 'contenidos:nueva' %}{% if filtro %}?s={{ filtro }}{% endif %}" class="btn btn-primary btn-sm">Nueva pieza</a>{% endblock %}
+{% block extra_head %}{% include "contenidos/_estilos.html" %}{% endblock %}
+
+{% block content %}
+{% with extra="mes="|add:mes_actual %}{% include "contenidos/_nav.html" with activa="calendario" %}{% endwith %}
+{% csrf_token %}
+
+<div class="grid xl:grid-cols-[1fr_18rem] gap-6 items-start">
+    <section class="card overflow-hidden">
+        <header class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+                <a class="btn btn-ghost btn-sm" href="?mes={{ anterior }}{% if filtro %}&s={{ filtro }}{% endif %}" aria-label="Mes anterior">‹</a>
+                <h2 class="text-lg font-bold min-w-[10rem] text-center">{{ titulo_mes }}</h2>
+                <a class="btn btn-ghost btn-sm" href="?mes={{ siguiente }}{% if filtro %}&s={{ filtro }}{% endif %}" aria-label="Mes siguiente">›</a>
+                {% if not es_mes_hoy %}<a class="btn btn-ghost btn-sm" href="?{% if filtro %}s={{ filtro }}{% endif %}">Hoy</a>{% endif %}
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+                <span class="badge badge-mute">{{ resumen.total }} pieza{{ resumen.total|pluralize }}</span>
+                {% if resumen.automaticas %}<span class="badge badge-info">⚡ {{ resumen.automaticas }} sale{{ resumen.automaticas|pluralize:"n" }} sola{{ resumen.automaticas|pluralize }}</span>{% endif %}
+                {% if resumen.publicadas %}<span class="badge badge-ok">✓ {{ resumen.publicadas }} publicada{{ resumen.publicadas|pluralize }}</span>{% endif %}
+                {% if resumen.atrasadas %}<span class="badge badge-warn">{{ resumen.atrasadas }} atrasada{{ resumen.atrasadas|pluralize }}</span>{% endif %}
+            </div>
+        </header>
+        <div class="overflow-x-auto">
+            <div class="min-w-[760px]">
+                <div class="grid grid-cols-7 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800">
+                    {% for d in dias %}<div class="px-3 py-2">{{ d }}</div>{% endfor %}
+                </div>
+                {% for semana in semanas %}
+                <div class="grid grid-cols-7 border-b last:border-b-0 border-slate-100 dark:border-slate-800/70">
+                    {% for dia in semana %}
+                    <div class="dia p-1.5 border-r last:border-r-0 border-slate-100 dark:border-slate-800/70 flex flex-col gap-1{% if dia.otro_mes %} bg-slate-50/70 dark:bg-slate-900/30{% endif %}"
+                         data-fecha="{{ dia.fecha|date:'Y-m-d' }}">
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-xs font-semibold {% if dia.hoy %}w-6 h-6 rounded-full bg-indigo-600 text-white grid place-items-center{% elif dia.otro_mes %}text-slate-300 dark:text-slate-600{% else %}text-slate-500{% endif %}">{{ dia.fecha.day }}</span>
+                            {% if not dia.pasado %}<a class="mas text-slate-400 hover:text-indigo-500 text-base leading-none px-1" href="{% url 'contenidos:nueva' %}?fecha={{ dia.fecha|date:'Y-m-d' }}{% if filtro %}&s={{ filtro }}{% endif %}" title="Nueva pieza para este día">+</a>{% endif %}
+                        </div>
+                        {% for p in dia.piezas %}{% include "contenidos/_chip.html" with mostrar_sistema=False %}{% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <aside class="space-y-4">
+        <form method="post" action="{% url 'contenidos:tablero' %}" class="card card-pad space-y-3 campo">
+            {% csrf_token %}
+            <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+            <h3 class="card-title">Anotar una idea</h3>
+            {{ idea_form.titulo }}
+            <div class="grid grid-cols-2 gap-2">{{ idea_form.servicio }}{{ idea_form.canal }}</div>
+            {{ idea_form.formato.as_hidden }}
+            <button class="btn btn-primary btn-sm w-full">Guardar idea</button>
+        </form>
+
+        <section class="card card-pad zona" data-fecha="">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="card-title">Sin fecha</h3>
+                <span class="badge badge-mute">{{ total_sin_fecha }}</span>
+            </div>
+            <p class="text-xs muted mb-3">Arrastrá una pieza a un día para agendarla, o desde el calendario hasta acá para sacarle la fecha.</p>
+            <div class="flex flex-col gap-1.5">
+                {% for p in sin_fecha %}{% include "contenidos/_chip.html" with mostrar_sistema=True %}
+                {% empty %}<p class="text-sm muted text-center py-4">Nada pendiente de agendar.</p>{% endfor %}
+                {% if total_sin_fecha > sin_fecha|length %}<a class="text-xs link text-center mt-1" href="{% url 'contenidos:tablero' %}{% if filtro %}?s={{ filtro }}{% endif %}">Ver todas en el tablero</a>{% endif %}
+            </div>
+        </section>
+
+        <div class="card card-pad text-xs muted space-y-1.5">
+            <p><b>⚡ Sale sola:</b> programada en una cuenta de Instagram; se publica en su horario.</p>
+            <p><b>Sin ⚡:</b> el día que toca, el responsable recibe un aviso para publicarla a mano.</p>
+            <p><b>✓</b> publicada · <b>⚠</b> Instagram dio error · borde naranja: atrasada.</p>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% include "contenidos/_dnd.html" %}
+<script>
+(function () {
+    let arrastrada = null;
+    document.addEventListener('dragstart', (e) => {
+        const el = e.target.closest('.pz[data-id]');
+        if (!el) return;
+        arrastrada = el; el.classList.add('arrastrando');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', el.dataset.id);
+    });
+    document.addEventListener('dragend', () => { arrastrada?.classList.remove('arrastrando'); arrastrada = null;
+        document.querySelectorAll('.sobre').forEach((x) => x.classList.remove('sobre')); });
+    document.querySelectorAll('.dia, .zona').forEach((zona) => {
+        zona.addEventListener('dragover', (e) => { if (arrastrada) { e.preventDefault(); zona.classList.add('sobre'); } });
+        zona.addEventListener('dragleave', (e) => { if (!zona.contains(e.relatedTarget)) zona.classList.remove('sobre'); });
+        zona.addEventListener('drop', async (e) => {
+            e.preventDefault(); zona.classList.remove('sobre');
+            const el = arrastrada; if (!el) return;
+            const destino = zona.classList.contains('zona') ? zona.querySelector('.flex-col') : zona;
+            const origen = el.parentNode, antes = el.nextSibling;
+            destino.appendChild(el);   // se ve el cambio al instante; si el servidor lo rechaza, vuelve
+            const r = await planPost(`{% url 'contenidos:mover' 0 %}`.replace('/0/', `/${el.dataset.id}/`), { fecha: zona.dataset.fecha || null });
+            if (!r.ok) { origen.insertBefore(el, antes); planAviso(r.error, true); }
+            else planAviso(zona.dataset.fecha ? 'Fecha actualizada' : 'Quedó sin fecha');
+        });
+    });
+})();
+</script>
+{% endblock %}

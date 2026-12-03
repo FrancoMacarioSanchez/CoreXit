@@ -1,0 +1,17 @@
+<script>
+async function planPost(url, datos) {
+    const token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+            body: JSON.stringify(datos), credentials: 'same-origin' });
+        const j = await r.json().catch(() => ({}));
+        return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || 'No se pudo guardar el cambio.' };
+    } catch (e) { return { ok: false, error: 'Sin conexión: no se guardó el cambio.' }; }
+}
+function planAviso(texto, error) {
+    document.querySelectorAll('.aviso-plan').forEach((x) => x.remove());
+    const d = document.createElement('div');
+    d.className = 'aviso-plan' + (error ? ' error' : ''); d.textContent = texto; d.setAttribute('role', 'status');
+    document.body.appendChild(d); setTimeout(() => d.remove(), error ? 6000 : 2200);
+}
+</script>

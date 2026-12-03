@@ -9,6 +9,11 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
     <div>
+        <label class="label" for="{{ form.cuenta.id_for_label }}">Cuenta</label>
+        {{ form.cuenta }}{{ form.cuenta.errors }}
+        {% if not form.fields.cuenta.queryset.exists %}<p class="text-xs text-amber-500 mt-1">No hay cuentas activas. {% if rol_dev %}<a class="link" href="{% url 'igportal:cuenta_nueva' %}">Agregá una</a>.{% else %}Pedile a un desarrollador que conecte una.{% endif %}</p>{% endif %}
+    </div>
+    <div>
         <label class="label" for="{{ form.tipo.id_for_label }}">Tipo</label>
         {{ form.tipo }}{{ form.tipo.errors }}
     </div>
@@ -29,7 +34,7 @@
     </div>
     <div class="flex flex-wrap gap-3 pt-2">
         <button class="btn btn-primary" name="accion" value="guardar">Guardar</button>
-        {% if config.conectado %}<button class="btn btn-ok" name="accion" value="publicar">Guardar y publicar ahora</button>{% endif %}
+        {% if hay_conectada %}<button class="btn btn-ok" name="accion" value="publicar">Guardar y publicar ahora</button>{% endif %}
         <a href="{% url 'igportal:publicaciones' %}" class="btn btn-ghost">Cancelar</a>
     </div>
 </form>

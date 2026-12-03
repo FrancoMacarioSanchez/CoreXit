@@ -7,7 +7,16 @@ from django.utils import timezone
 
 
 class ConfiguracionInstagram(models.Model):
-    """Conexión con la cuenta de Instagram de CoreX (una sola fila)."""
+    """
+    Una cuenta de Instagram conectada al Hub. Puede haber varias (por ejemplo una por sistema:
+    @corex, @entrenar, @rumbo); cada una tiene su propio token.
+    """
+    nombre = models.CharField('Nombre interno', max_length=80, blank=True,
+                              help_text='Para reconocerla en el Hub. Vacío = se usa el @usuario.')
+    servicio = models.ForeignKey('dashboard.Servicio', null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name='cuentas_instagram', verbose_name='Sistema',
+                                 help_text='Sistema al que pertenece la cuenta. Vacío = cuenta de CoreX.')
+    activa = models.BooleanField(default=True, help_text='Las cuentas inactivas no aparecen para publicar.')
     ig_user_id = models.CharField('ID de usuario de Instagram', max_length=40, blank=True)
     username = models.CharField(max_length=100, blank=True)
     access_token = models.TextField(blank=True, help_text='Token de acceso de larga duración. Nunca se muestra en pantalla.')
@@ -17,21 +26,41 @@ class ConfiguracionInstagram(models.Model):
     actualizado = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = 'configuración de Instagram'
-        verbose_name_plural = 'configuración de Instagram'
+        ordering = ['pk']
+        verbose_name = 'cuenta de Instagram'
+        verbose_name_plural = 'cuentas de Instagram'
 
     def __str__(self):
-        return f'Instagram @{self.username}' if self.username else 'Instagram (sin conectar)'
+        return self.etiqueta
+
+    @property
+    def etiqueta(self):
+        if self.nombre:
+            return self.nombre
+        return f'@{self.username}' if self.username else f'Cuenta #{self.pk or "nueva"}'
 
     @classmethod
     def cargar(cls):
+        """La primera cuenta (la que existía antes de que hubiera varias). Se crea vacía si no existe."""
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
+    @classmethod
+    def por_defecto(cls, servicio=None):
+        """Cuenta activa y conectada para un sistema (o la primera disponible). Puede devolver None."""
+        cuentas = [c for c in cls.objects.filter(activa=True).select_related('servicio') if c.conectado]
+        if servicio is not None:
+            propias = [c for c in cuentas if c.servicio_id == getattr(servicio, 'pk', servicio)]
+            if propias:
+                return propias[0]
+        return cuentas[0] if cuentas else None
+
     @property
     def token(self):
-        """Prioriza la variable de entorno (más seguro en producción)."""
-        return os.environ.get('INSTAGRAM_ACCESS_TOKEN') or getattr(settings, 'INSTAGRAM_ACCESS_TOKEN', '') or self.access_token
+        """Para la primera cuenta, la variable de entorno INSTAGRAM_ACCESS_TOKEN tiene prioridad (compatibilidad)."""
+        if self.pk == 1:
+            return os.environ.get('INSTAGRAM_ACCESS_TOKEN') or getattr(settings, 'INSTAGRAM_ACCESS_TOKEN', '') or self.access_token
+        return self.access_token
 
     @property
     def conectado(self):
@@ -58,6 +87,8 @@ class PublicacionInstagram(models.Model):
         ('publicada', 'Publicada'),
         ('error', 'Con error'),
     ]
+    cuenta = models.ForeignKey(ConfiguracionInstagram, null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name='publicaciones', verbose_name='Cuenta')
     tipo = models.CharField(max_length=8, choices=TIPOS, default='IMAGE')
     media_url = models.URLField('URL pública del archivo', max_length=500)
     caption = models.TextField('Texto', blank=True, max_length=2200)

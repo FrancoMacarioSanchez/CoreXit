@@ -15,4 +15,6 @@ urlpatterns = [
     path('publicaciones/<int:pub_id>/eliminar/', views.eliminar, name='eliminar'),
     path('comentarios/<str:media_id>/', views.comentarios, name='comentarios'),
     path('conexion/', views.conexion, name='conexion'),
+    path('cuentas/nueva/', views.cuenta, name='cuenta_nueva'),
+    path('cuentas/<int:cuenta_id>/', views.cuenta, name='cuenta'),
 ]

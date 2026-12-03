@@ -1,0 +1,13 @@
+{% comment %}Chips para cambiar de cuenta. Recibe: cuentas, actual (pk o ''), destino (url sin query), todas (bool){% endcomment %}
+{% if cuentas|length > 1 or todas %}
+<div class="flex flex-wrap items-center gap-2 text-xs">
+    <span class="label !mb-0">Cuenta</span>
+    {% if todas %}<a href="{{ destino }}" class="badge {% if not actual %}badge-info{% else %}badge-mute{% endif %}">Todas</a>{% endif %}
+    {% for c in cuentas %}
+    <a href="{{ destino }}?cuenta={{ c.pk }}" class="badge inline-flex items-center gap-1.5 {% if actual|stringformat:'s' == c.pk|stringformat:'s' %}badge-info{% else %}badge-mute{% endif %}{% if not c.activa %} opacity-50{% endif %}">
+        <span class="w-2 h-2 rounded-full" style="background: {% if c.servicio %}{{ c.servicio.color }}{% else %}#6366f1{% endif %}"></span>
+        {{ c.etiqueta }}{% if not c.conectado %} · sin conectar{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}

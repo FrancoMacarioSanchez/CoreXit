@@ -56,15 +56,22 @@ EventoIntegracion: log de cada llamada Hub ⇄ SaaS
 ## Explorador de bases (Panel dev → Explorar bases)
 
 El Hub **no** se conecta a las bases de los SaaS: usa la API CoreX de cada uno (`/corex/v1/db/…`, ver
-[`docs/API_SAAS.md`](docs/API_SAAS.md)). Enmascara secretos y cada consulta queda en el log de integración con el usuario.
-
-**Editar, crear y borrar filas**: solo superusuarios, y solo en los SaaS con `COREX_DB_EDITABLE=1` en su entorno
-(apagado por defecto: prendelo solo donde lo necesites). Siempre en dos pasos (revisar → confirmar); para borrar se
-muestra lo que arrastra en cascada y hay que escribir el id. Todo queda en admin → Cambios en las bases, con los
-valores anteriores. Cada SaaS tiene que estar actualizado con el módulo `db.py` (ya está en FacturAR, GestionAR,
+[`docs/API_SAAS.md`](docs/API_SAAS.md)). Es de solo lectura, enmascara secretos y cada consulta queda en el log de
+integración con el usuario. Cada SaaS tiene que estar actualizado con el módulo `db.py` (ya está en FacturAR, GestionAR,
 EntrenAR, Rumbo y en `sdk/` para StockeAR y Turnos).
 
 Contrato completo: [`docs/API_SAAS.md`](docs/API_SAAS.md). Kit para cada SaaS: [`sdk/`](sdk/README.md).
+
+## Marketing: plan de contenidos e Instagram (Staff → Marketing)
+- **Plan de contenidos** (`/marketing/contenidos/`): banco de ideas, tablero (Idea → En producción → Lista →
+  Programada → Publicada) y calendario mensual. Cada pieza es de un sistema (o de CoreX) y se filtra por sistema.
+  Se arrastran piezas entre días y entre columnas.
+- **Cuándo sale cada pieza**: las de Instagram (post, reel o historia) se programan en una cuenta conectada y salen
+  solas. Las demás (TikTok, LinkedIn, email, carruseles…) mandan una notificación al responsable el día que tocan.
+- **Varias cuentas de Instagram** (Instagram → Cuentas, solo devs): cada una con su token y asociada a un sistema.
+  Una pieza usa la cuenta de su sistema salvo que se elija otra.
+- Todo lo programado lo dispara un único cron cada 5 minutos: `python manage.py publicar_instagram`
+  (publica en todas las cuentas y manda los avisos del plan).
 
 ## SaaS conectados
 

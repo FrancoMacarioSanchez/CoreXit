@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'landing',
     'monitoreo',  # métricas del servidor y actividad del staff
     'igportal',   # portal de Instagram
+    'contenidos',  # Marketing: plan de contenidos (ideas y calendario)
     'correo',     # casillas de correo @corexit.tech del equipo
     'notificaciones',  # PWA + notificaciones push
 ]

@@ -1,0 +1,136 @@
+{% extends "staff/base.html" %}
+{% block title %}{% if pieza %}{{ pieza.titulo }}{% else %}Nueva pieza{% endif %} · Plan de contenidos | CoreX{% endblock %}
+{% block header_title %}{% if pieza %}{{ pieza.titulo }}{% else %}Nueva pieza de contenido{% endif %}{% endblock %}
+{% block header_actions %}<a href="{% url 'contenidos:calendario' %}{% if pieza.fecha %}?mes={{ pieza.fecha|date:'Y-m' }}{% endif %}" class="btn btn-ghost btn-sm">← Calendario</a>{% endblock %}
+{% block extra_head %}{% include "contenidos/_estilos.html" %}{% endblock %}
+
+{% block content %}
+{% if pieza.error_publicacion %}
+<div class="p-4 rounded-xl border bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400 text-sm"><b>Instagram no la pudo publicar:</b> {{ pieza.error_publicacion }} Corregí lo que haga falta y volvé a programarla.</div>
+{% endif %}
+{% if pieza and not pieza.editable %}
+<div class="p-4 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-sm">
+    {% if pieza.estado == 'publicada' %}Ya salió{% if pieza.publicacion.permalink %} · <a class="underline" href="{{ pieza.publicacion.permalink }}" target="_blank" rel="noopener">verla en Instagram</a>{% endif %}. Podés duplicarla para reutilizar la idea.
+    {% else %}Instagram la está publicando en este momento.{% endif %}
+</div>
+{% endif %}
+
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+<form method="post" class="card card-pad space-y-5 lg:col-span-2 campo" id="form-pieza">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="grid sm:grid-cols-[1fr_14rem] gap-4">
+        <div><label class="label" for="{{ form.titulo.id_for_label }}">Título</label>{{ form.titulo }}{{ form.titulo.errors }}</div>
+        <div><label class="label" for="{{ form.servicio.id_for_label }}">Sistema</label>{{ form.servicio }}{{ form.servicio.errors }}</div>
+    </div>
+    <div class="grid sm:grid-cols-3 gap-4">
+        <div><label class="label" for="{{ form.canal.id_for_label }}">Canal</label>{{ form.canal }}{{ form.canal.errors }}</div>
+        <div><label class="label" for="{{ form.formato.id_for_label }}">Formato</label>{{ form.formato }}{{ form.formato.errors }}</div>
+        <div><label class="label" for="{{ form.estado.id_for_label }}">Estado</label>{{ form.estado }}{{ form.estado.errors }}</div>
+    </div>
+    <div class="grid sm:grid-cols-3 gap-4">
+        <div><label class="label" for="{{ form.fecha.id_for_label }}">Sale el</label>{{ form.fecha }}{{ form.fecha.errors }}
+            <p class="text-xs muted mt-1">{{ form.fecha.help_text }}</p></div>
+        <div><label class="label" for="{{ form.responsable.id_for_label }}">Responsable</label>{{ form.responsable }}{{ form.responsable.errors }}
+            <p class="text-xs muted mt-1">Recibe el aviso cuando llega la fecha.</p></div>
+        <div><label class="label" for="{{ form.pilar.id_for_label }}">Pilar / categoría</label>{{ form.pilar }}{{ form.pilar.errors }}
+            <datalist id="pilares">{% for x in pilares %}<option value="{{ x }}">{% endfor %}<option value="Educativo"><option value="Venta"><option value="Comunidad"><option value="Novedades"><option value="Casos de éxito"></datalist></div>
+    </div>
+    <div><label class="label" for="{{ form.idea.id_for_label }}">Idea / guion</label>{{ form.idea }}{{ form.idea.errors }}
+        <p class="text-xs muted mt-1">{{ form.idea.help_text }}</p></div>
+    <div><label class="label" for="{{ form.copy.id_for_label }}">Texto de la publicación <span id="contador" class="normal-case font-normal"></span></label>{{ form.copy }}{{ form.copy.errors }}</div>
+
+    <fieldset class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-4" id="bloque-ig">
+        <legend class="px-2 text-sm font-bold">Instagram</legend>
+        <div class="grid sm:grid-cols-2 gap-4">
+            <div><label class="label" for="{{ form.cuenta.id_for_label }}">Cuenta</label>{{ form.cuenta }}{{ form.cuenta.errors }}
+                <p class="text-xs muted mt-1">{% if cuenta_sugerida %}Automática: se usa <b>{{ cuenta_sugerida.etiqueta }}</b>.{% else %}Automática: la cuenta conectada del sistema.{% endif %}</p></div>
+            <div><label class="label" for="{{ form.media_url.id_for_label }}">{{ form.media_url.label }}</label>{{ form.media_url }}{{ form.media_url.errors }}
+                <p class="text-xs muted mt-1">{{ form.media_url.help_text }}</p></div>
+        </div>
+    </fieldset>
+
+    <div class="flex flex-wrap gap-3 pt-1">
+        {% if not pieza or pieza.editable %}
+        <button class="btn btn-primary" name="accion" value="guardar">Guardar</button>
+        {% if pieza.automatica %}
+            <span class="text-xs muted self-center">Al guardar se actualiza también la publicación programada.</span>
+        {% else %}
+            <button class="btn btn-ok" name="accion" value="programar" id="btn-programar">Guardar y programar en Instagram</button>
+        {% endif %}
+        {% endif %}
+    </div>
+</form>
+
+<aside class="space-y-4">
+    <div class="card card-pad space-y-3">
+        <p class="label">Vista previa</p>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                <span class="w-6 h-6 rounded-full" style="background: {% if pieza %}{{ pieza.color }}{% else %}#6366f1{% endif %}"></span>
+                <span id="previa-cuenta">{% if pieza.publicacion.cuenta %}{{ pieza.publicacion.cuenta.etiqueta }}{% elif cuenta_sugerida %}{{ cuenta_sugerida.etiqueta }}{% else %}tu cuenta{% endif %}</span>
+            </div>
+            <div id="previa" class="aspect-square bg-slate-100 dark:bg-slate-900 grid place-items-center text-xs muted text-center p-4 overflow-hidden">Pegá la URL del archivo para verlo acá</div>
+            <p id="previa-texto" class="px-3 py-2 text-xs whitespace-pre-line line-clamp-6"></p>
+        </div>
+    </div>
+
+    {% if pieza %}
+    <div class="card card-pad space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-2">
+            <p class="label !mb-0">Estado</p>
+            <span class="badge {% if pieza.estado == 'publicada' %}badge-ok{% elif pieza.automatica %}badge-info{% elif pieza.atrasada %}badge-warn{% else %}badge-mute{% endif %}">{{ pieza.get_estado_display }}</span>
+        </div>
+        {% if pieza.automatica %}
+            <p>⚡ Sale sola en <b>{{ pieza.publicacion.cuenta.etiqueta }}</b> el {{ pieza.publicacion.programada_para|date:"d/m/Y \a \l\a\s H:i" }}.</p>
+            <form method="post">{% csrf_token %}<button class="btn btn-ghost btn-sm w-full" name="accion" value="desprogramar">Quitar programación</button></form>
+        {% elif pieza.estado != 'publicada' %}
+            {% if faltan %}
+                <p class="muted">{% if pieza.puede_automatizarse %}Para que salga sola en Instagram falta:{% else %}Esta pieza no sale sola: el día que toca, {% if pieza.responsable %}{{ pieza.responsable.first_name|default:pieza.responsable.username }}{% else %}el equipo{% endif %} recibe un aviso para publicarla.{% endif %}</p>
+                {% if pieza.puede_automatizarse %}<ul class="list-disc list-inside muted text-xs space-y-1">{% for f in faltan %}<li>{{ f|capfirst }}</li>{% endfor %}</ul>{% endif %}
+            {% else %}
+                <p class="text-emerald-600 dark:text-emerald-400">Tiene todo para salir sola. Tocá «Guardar y programar en Instagram».</p>
+            {% endif %}
+        {% endif %}
+        {% if pieza.publicacion %}<a class="link text-xs block" href="{% url 'igportal:publicaciones' %}?cuenta={{ pieza.publicacion.cuenta_id }}">Ver en publicaciones de Instagram</a>{% endif %}
+        <p class="text-xs muted">Creada {{ pieza.creado|date:"d/m/Y" }}{% if pieza.creado_por %} por {{ pieza.creado_por.first_name|default:pieza.creado_por.username }}{% endif %} · actualizada {{ pieza.actualizado|timesince }} atrás</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+            <form method="post">{% csrf_token %}<button class="btn btn-ghost btn-sm" name="accion" value="duplicar">Duplicar</button></form>
+            {% if pieza.estado != 'descartada' and pieza.editable %}
+            <form method="post">{% csrf_token %}<button class="btn btn-ghost btn-sm" name="accion" value="descartar">Descartar</button></form>
+            {% endif %}
+            <form method="post" onsubmit="return confirm('¿Eliminar «{{ pieza.titulo|escapejs }}» del plan?')">{% csrf_token %}<button class="btn btn-danger btn-sm" name="accion" value="eliminar">Eliminar</button></form>
+        </div>
+    </div>
+    {% endif %}
+</aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const url = $('id_media_url'), previa = $('previa'), cap = $('id_copy'), cont = $('contador'), texto = $('previa-texto');
+    const canal = $('id_canal'), formato = $('id_formato'), bloque = $('bloque-ig'), programar = $('btn-programar');
+    function ver() {
+        const v = url.value.trim(); previa.textContent = '';
+        if (!v) { previa.textContent = 'Pegá la URL del archivo para verlo acá'; return; }
+        const base = v.split('?')[0].toLowerCase();
+        let el;
+        if (/\.(mp4|mov|m4v|webm)$/.test(base)) { el = document.createElement('video'); el.controls = true; el.muted = true; el.playsInline = true; }
+        else { el = document.createElement('img'); el.alt = ''; el.referrerPolicy = 'no-referrer'; el.onerror = () => { previa.textContent = 'No se pudo cargar el archivo'; }; }
+        el.src = v; el.className = 'w-full h-full object-cover'; previa.appendChild(el);
+    }
+    function contar() { cont.textContent = '(' + cap.value.length + '/2200)'; texto.textContent = cap.value; }
+    function segunCanal() {
+        const ig = canal.value === 'instagram';
+        bloque.hidden = !ig;
+        if (programar) programar.hidden = !(ig && ['post', 'reel', 'historia'].includes(formato.value));
+    }
+    url.addEventListener('input', ver); cap.addEventListener('input', contar);
+    canal.addEventListener('change', segunCanal); formato.addEventListener('change', segunCanal);
+    ver(); contar(); segunCanal();
+})();
+</script>
+{% endblock %}

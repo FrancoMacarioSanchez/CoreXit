@@ -213,7 +213,7 @@ class VistasTests(TestCase):
     def test_panel_sin_conexion(self):
         ConfiguracionInstagram.objects.update(access_token='')
         self.client.force_login(self.staff)
-        self.assertContains(self.client.get(reverse('igportal:panel')), 'Conectá la cuenta')
+        self.assertContains(self.client.get(reverse('igportal:panel')), 'no está conectada')
 
     def test_panel_con_api_caida_no_da_500(self):
         with mock.patch('igportal.views.ClienteInstagram.desde_config', side_effect=InstagramError('Instagram caído')):
@@ -285,8 +285,9 @@ class VistasTests(TestCase):
 
     def test_guardar_token_define_vencimiento_y_vacio_conserva(self):
         self.client.force_login(self.dev)
-        url = reverse('igportal:conexion')
-        base = {'accion': 'guardar', 'ig_user_id': '', 'api_host': 'https://graph.instagram.com', 'api_version': 'v21.0'}
+        url = reverse('igportal:cuenta', args=[1])
+        base = {'accion': 'guardar', 'ig_user_id': '', 'api_host': 'https://graph.instagram.com', 'api_version': 'v21.0',
+                'activa': 'on'}
         self.client.post(url, {**base, 'access_token': 'NUEVO', 'expira_en_dias': 60})
         c = ConfiguracionInstagram.cargar()
         self.assertEqual(c.access_token, 'NUEVO')
@@ -296,19 +297,97 @@ class VistasTests(TestCase):
 
     def test_host_no_permitido(self):
         self.client.force_login(self.dev)
-        r = self.client.post(reverse('igportal:conexion'),
+        r = self.client.post(reverse('igportal:cuenta', args=[1]),
                              {'accion': 'guardar', 'api_host': 'https://malo.example', 'api_version': 'v21.0'})
         self.assertContains(r, 'graph.instagram.com')
 
     def test_probar_y_desconectar(self):
         self.client.force_login(self.dev)
-        url = reverse('igportal:conexion')
+        url = reverse('igportal:cuenta', args=[1])
         self.client.post(url, {'accion': 'probar'})
         self.assertEqual(ConfiguracionInstagram.cargar().username, 'corex')
         self.client.post(url, {'accion': 'desconectar'})
         c = ConfiguracionInstagram.cargar()
-        self.assertEqual((c.access_token, c.username), ('', ''))
+        self.assertEqual(c.access_token, '')
+        self.assertFalse(c.conectado)
 
     @override_settings(INSTAGRAM_ACCESS_TOKEN='DESDE-ENTORNO')
     def test_token_de_entorno_tiene_prioridad(self):
         self.assertEqual(ConfiguracionInstagram.cargar().token, 'DESDE-ENTORNO')
+
+
+class VariasCuentasTests(TestCase):
+    """Se pueden conectar varias cuentas; cada publicación sale por la suya."""
+    def setUp(self):
+        from dashboard.models import Servicio
+        self.dev = User.objects.create_user('dev', password='x', is_staff=True, is_superuser=True)
+        self.entrenar = Servicio.objects.create(nombre='EntrenAR', slug='entrenar', prefijo='ent', color='#ff5722')
+        self.corex = ConfiguracionInstagram.objects.create(nombre='CoreX', username='corex', access_token='T-COREX')
+        self.ent = ConfiguracionInstagram.objects.create(nombre='EntrenAR', username='entrenar.app',
+                                                         access_token='T-ENT', servicio=self.entrenar)
+        cache.clear()
+
+    def test_cada_publicacion_usa_el_token_de_su_cuenta(self):
+        usados = []
+
+        def cliente(cuenta):
+            usados.append(cuenta.token)
+            return Falso()
+        p1 = nueva(cuenta=self.corex)
+        p2 = nueva(cuenta=self.ent)
+        with mock.patch('igportal.publicador.ClienteInstagram.desde_config', side_effect=cliente):
+            self.assertEqual(publicador.avanzar(p1), 'publicada')
+            self.assertEqual(publicador.avanzar(p2), 'publicada')
+        self.assertEqual(usados, ['T-COREX', 'T-ENT'])
+
+    def test_cuenta_inactiva_no_publica(self):
+        self.ent.activa = False
+        self.ent.save()
+        p = nueva(cuenta=self.ent)
+        self.assertEqual(publicador.avanzar(p), 'error')
+        self.assertIn('desactivada', PublicacionInstagram.objects.get(pk=p.pk).error)
+
+    def test_por_defecto_prefiere_la_del_sistema(self):
+        self.assertEqual(ConfiguracionInstagram.por_defecto(self.entrenar), self.ent)
+        self.assertEqual(ConfiguracionInstagram.por_defecto(), self.corex)
+        self.assertEqual(self.ent.token, 'T-ENT')   # la variable de entorno solo aplica a la primera
+
+    def test_agregar_cuenta_y_eliminar(self):
+        self.client.force_login(self.dev)
+        r = self.client.post(reverse('igportal:cuenta_nueva'), {
+            'accion': 'guardar', 'nombre': 'Rumbo', 'activa': 'on', 'access_token': 'T-RUMBO', 'expira_en_dias': 60,
+            'api_host': 'https://graph.instagram.com', 'api_version': 'v21.0'})
+        nueva_c = ConfiguracionInstagram.objects.get(nombre='Rumbo')
+        self.assertRedirects(r, reverse('igportal:cuenta', args=[nueva_c.pk]))
+        self.assertEqual(nueva_c.access_token, 'T-RUMBO')
+        lista = self.client.get(reverse('igportal:conexion'))
+        for nombre in ('CoreX', 'EntrenAR', 'Rumbo'):
+            self.assertContains(lista, nombre)
+        self.assertNotContains(lista, 'T-RUMBO')
+        nueva(cuenta=nueva_c, estado='programada', programada_para=timezone.now() + timedelta(days=1))
+        self.client.post(reverse('igportal:cuenta', args=[nueva_c.pk]), {'accion': 'eliminar'})
+        self.assertTrue(ConfiguracionInstagram.objects.filter(pk=nueva_c.pk).exists())   # tiene algo en cola
+        PublicacionInstagram.objects.filter(cuenta=nueva_c).update(estado='publicada')
+        self.client.post(reverse('igportal:cuenta', args=[nueva_c.pk]), {'accion': 'eliminar'})
+        self.assertFalse(ConfiguracionInstagram.objects.filter(pk=nueva_c.pk).exists())
+        self.assertEqual(PublicacionInstagram.objects.filter(cuenta__isnull=True).count(), 1)   # el historial queda
+
+    def test_panel_y_publicaciones_por_cuenta(self):
+        self.client.force_login(self.dev)
+        nueva(cuenta=self.corex, caption='De CoreX')
+        nueva(cuenta=self.ent, caption='De EntrenAR')
+        with mock.patch('igportal.views.ClienteInstagram.desde_config', return_value=Falso()) as m:
+            r = self.client.get(reverse('igportal:panel') + f'?cuenta={self.ent.pk}')
+            self.assertEqual(m.call_args[0][0], self.ent)
+        self.assertContains(r, 'EntrenAR')
+        r = self.client.get(reverse('igportal:publicaciones') + f'?cuenta={self.ent.pk}')
+        self.assertContains(r, 'De EntrenAR')
+        self.assertNotContains(r, 'De CoreX')
+
+    def test_formulario_exige_cuenta_si_hay_varias(self):
+        self.client.force_login(self.dev)
+        r = self.client.post(reverse('igportal:nueva'), {'tipo': 'IMAGE', 'media_url': 'https://x.com/a.jpg', 'accion': 'guardar'})
+        self.assertEqual(r.status_code, 200)
+        self.client.post(reverse('igportal:nueva'), {'cuenta': self.ent.pk, 'tipo': 'IMAGE',
+                                                     'media_url': 'https://x.com/a.jpg', 'accion': 'guardar'})
+        self.assertEqual(PublicacionInstagram.objects.get().cuenta, self.ent)

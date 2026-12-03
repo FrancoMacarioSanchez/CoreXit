@@ -1,0 +1,6 @@
+<a href="{% url 'contenidos:editar' p.pk %}" class="pz{% if not p.editable %} fija{% endif %}{% if p.estado == 'publicada' %} publicada{% endif %}{% if p.atrasada and not p.automatica %} atrasada{% endif %}"
+   style="--c: {{ p.color }}" {% if p.editable %}draggable="true" data-id="{{ p.pk }}"{% endif %}
+   title="{{ p.titulo }} · {{ p.sistema }} · {{ p.get_canal_display }} · {{ p.get_estado_display }}{% if p.automatica %} · sale sola en {{ p.publicacion.cuenta.etiqueta }}{% endif %}{% if p.error_publicacion %} · Error: {{ p.error_publicacion }}{% endif %}">
+    <b>{% if p.estado == 'publicada' %}✓ {% elif p.error_publicacion %}⚠ {% elif p.automatica %}⚡ {% endif %}{{ p.titulo }}</b>
+    <small>{% if p.fecha %}{{ p.fecha|time:"H:i" }} · {% endif %}{{ p.get_canal_display }}{% if mostrar_sistema %} · {{ p.sistema }}{% endif %}</small>
+</a>

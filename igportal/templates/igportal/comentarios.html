@@ -1,7 +1,7 @@
 {% extends "staff/base.html" %}
 {% block title %}Comentarios | CoreX{% endblock %}
 {% block header_title %}Comentarios{% endblock %}
-{% block header_actions %}<a href="{% url 'igportal:panel' %}" class="btn btn-ghost btn-sm">← Volver al panel</a>{% endblock %}
+{% block header_actions %}<a href="{% url 'igportal:panel' %}?cuenta={{ config.pk }}" class="btn btn-ghost btn-sm">← Volver al panel de {{ config.etiqueta }}</a>{% endblock %}
 
 {% block content %}
 {% if error %}<div class="p-4 rounded-xl border bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400 text-sm">{{ error }}</div>{% endif %}

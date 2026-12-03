@@ -1,0 +1,35 @@
+{% extends "staff/base.html" %}
+{% block title %}Cuentas de Instagram | CoreX{% endblock %}
+{% block header_title %}Cuentas de Instagram{% endblock %}
+{% block header_actions %}<a href="{% url 'igportal:cuenta_nueva' %}" class="btn btn-primary btn-sm">Agregar cuenta</a>{% endblock %}
+
+{% block content %}
+{% include "igportal/_tabs.html" with activa="conexion" %}
+<p class="text-sm muted max-w-3xl">Conectá todas las cuentas que necesites, por ejemplo una para CoreX y otra para cada sistema. Cada cuenta usa su propio token y se asocia a un sistema: en el plan de contenidos, las piezas de ese sistema se publican en su cuenta.</p>
+
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+{% for c in cuentas %}
+    <a href="{% url 'igportal:cuenta' c.pk %}" class="card card-pad block hover:border-indigo-400 transition-colors{% if not c.activa %} opacity-60{% endif %}">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="font-bold truncate">{{ c.etiqueta }}</p>
+                <p class="text-sm muted truncate">{% if c.username %}@{{ c.username }}{% else %}Sin verificar{% endif %}</p>
+            </div>
+            <span class="badge {% if not c.activa %}badge-mute{% elif c.conectado %}{% if c.por_vencer %}badge-warn{% else %}badge-ok{% endif %}{% else %}badge-bad{% endif %}">
+                {% if not c.activa %}Inactiva{% elif c.conectado %}{% if c.por_vencer %}Por vencer{% else %}Conectada{% endif %}{% else %}Sin token{% endif %}</span>
+        </div>
+        <div class="flex items-center gap-2 mt-4 text-xs">
+            <span class="w-2.5 h-2.5 rounded-full" style="background: {% if c.servicio %}{{ c.servicio.color }}{% else %}#6366f1{% endif %}"></span>
+            <span>{% if c.servicio %}{{ c.servicio.nombre }}{% else %}CoreX{% endif %}</span>
+            {% if c.token_expira %}<span class="muted ml-auto">Vence {{ c.token_expira|date:"d/m/Y" }}</span>{% endif %}
+        </div>
+        {% if c.programadas %}<p class="text-xs muted mt-2">{{ c.programadas }} publicación{{ c.programadas|pluralize:"es" }} en cola</p>{% endif %}
+    </a>
+{% empty %}
+    <div class="card card-pad text-center py-12 md:col-span-2 xl:col-span-3">
+        <p class="font-bold">Todavía no hay cuentas.</p>
+        <a href="{% url 'igportal:cuenta_nueva' %}" class="btn btn-primary mt-4">Agregar la primera</a>
+    </div>
+{% endfor %}
+</div>
+{% endblock %}

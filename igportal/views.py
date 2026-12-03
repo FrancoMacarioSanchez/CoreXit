@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_POST
@@ -63,12 +64,27 @@ def _cargar_panel(cli):
     return d
 
 
+def _cuentas():
+    return list(ConfiguracionInstagram.objects.select_related('servicio').order_by('-activa', 'servicio__nombre', 'pk'))
+
+
+def _elegida(request, cuentas):
+    """Cuenta pedida por ?cuenta=, o la primera conectada, o la primera."""
+    pedido = request.GET.get('cuenta') or request.POST.get('cuenta')
+    if pedido:
+        for c in cuentas:
+            if str(c.pk) == str(pedido):
+                return c
+    return next((c for c in cuentas if c.activa and c.conectado), cuentas[0] if cuentas else None)
+
+
 @staff_required
 def panel(request):
-    config = ConfiguracionInstagram.cargar()
+    cuentas = _cuentas()
+    config = _elegida(request, cuentas)
     datos = None
-    if config.conectado:
-        clave = f'ig_panel_{int(config.actualizado.timestamp())}'
+    if config and config.conectado:
+        clave = f'ig_panel_{config.pk}_{int(config.actualizado.timestamp())}'
         if request.GET.get('refrescar'):
             cache.delete(clave)
         datos = cache.get(clave)
@@ -79,7 +95,9 @@ def panel(request):
                 datos = {'perfil': None, 'medios': [], 'metricas': {}, 'alcance': [], 'avisos': [str(e)]}
             if datos['perfil']:
                 cache.set(clave, datos, CACHE_SEG)
-    return render(request, 'igportal/panel.html', _ctx(config=config, datos=datos, puede_conectar=request.user.is_superuser or _es_dev(request.user)))
+    return render(request, 'igportal/panel.html', _ctx(
+        config=config or ConfiguracionInstagram(), cuentas=cuentas, datos=datos,
+        puede_conectar=request.user.is_superuser or _es_dev(request.user)))
 
 
 def _es_dev(user):
@@ -90,13 +108,16 @@ def _es_dev(user):
 @staff_required
 def publicaciones(request):
     estado = request.GET.get('estado', '')
-    qs = PublicacionInstagram.objects.select_related('creado_por')
-    if estado in dict(PublicacionInstagram.ESTADOS):
-        qs = qs.filter(estado=estado)
-    conteo = {e: PublicacionInstagram.objects.filter(estado=e).count() for e, _ in PublicacionInstagram.ESTADOS}
+    cuentas = _cuentas()
+    cuenta = request.GET.get('cuenta', '')
+    base = PublicacionInstagram.objects.select_related('creado_por', 'cuenta')
+    if cuenta.isdigit():
+        base = base.filter(cuenta_id=int(cuenta))
+    qs = base.filter(estado=estado) if estado in dict(PublicacionInstagram.ESTADOS) else base
+    conteo = {e: base.filter(estado=e).count() for e, _ in PublicacionInstagram.ESTADOS}
     return render(request, 'igportal/publicaciones.html', _ctx(
         publicaciones=qs[:100], estado=estado, estados=PublicacionInstagram.ESTADOS, conteo=conteo,
-        config=ConfiguracionInstagram.cargar()))
+        cuentas=cuentas, cuenta=cuenta, hay_conectada=any(c.conectado and c.activa for c in cuentas)))
 
 
 @staff_required
@@ -105,7 +126,11 @@ def publicacion_form(request, pub_id=None):
     if pub and not pub.editable:
         messages.warning(request, 'Esa publicación ya no se puede editar.')
         return redirect('igportal:publicaciones')
-    form = PublicacionForm(request.POST or None, instance=pub)
+    inicial = {}
+    if not pub:
+        elegida = _elegida(request, [c for c in _cuentas() if c.activa])
+        inicial = {'cuenta': elegida.pk} if elegida else {}
+    form = PublicacionForm(request.POST or None, instance=pub, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         obj = form.save(commit=False)
         if not obj.pk:
@@ -118,7 +143,8 @@ def publicacion_form(request, pub_id=None):
         messages.success(request, 'Programada para %s.' % timezone.localtime(obj.programada_para).strftime('%d/%m/%Y %H:%M')
                          if obj.programada_para else 'Guardada como borrador.')
         return redirect('igportal:publicaciones')
-    return render(request, 'igportal/publicacion_form.html', _ctx(form=form, pub=pub, config=ConfiguracionInstagram.cargar()))
+    return render(request, 'igportal/publicacion_form.html', _ctx(
+        form=form, pub=pub, hay_conectada=any(c.conectado and c.activa for c in _cuentas())))
 
 
 def _publicar_y_avisar(request, pub, esperar=True):
@@ -174,8 +200,8 @@ def eliminar(request, pub_id):
 
 @staff_required
 def comentarios(request, media_id):
-    config = ConfiguracionInstagram.cargar()
-    if not config.conectado:
+    config = _elegida(request, _cuentas())
+    if not config or not config.conectado:
         messages.warning(request, 'Conectá la cuenta de Instagram primero.')
         return redirect('igportal:panel')
     cli = ClienteInstagram.desde_config(config)
@@ -195,7 +221,7 @@ def comentarios(request, media_id):
                 messages.success(request, 'Comentario oculto.' if accion == 'ocultar' else 'Comentario visible otra vez.')
         except InstagramError as e:
             messages.error(request, str(e))
-        return redirect('igportal:comentarios', media_id=media_id)
+        return redirect(f"{reverse('igportal:comentarios', args=[media_id])}?cuenta={config.pk}")
     lista, error = [], ''
     try:
         lista = cli.comentarios(media_id)
@@ -204,22 +230,33 @@ def comentarios(request, media_id):
             c['respuestas'] = (c.get('replies') or {}).get('data', [])
     except InstagramError as e:
         error = str(e)
-    return render(request, 'igportal/comentarios.html', _ctx(comentarios=lista, error=error, media_id=media_id))
+    return render(request, 'igportal/comentarios.html', _ctx(comentarios=lista, error=error, media_id=media_id, config=config))
 
 
 @dev_required
 def conexion(request):
-    config = ConfiguracionInstagram.cargar()
+    """Lista de cuentas conectadas."""
+    cuentas = _cuentas()
+    for c in cuentas:
+        c.programadas = c.publicaciones.filter(estado__in=['programada', 'procesando']).count()
+    return render(request, 'igportal/cuentas.html', _ctx(cuentas=cuentas))
+
+
+@dev_required
+def cuenta(request, cuenta_id=None):
+    config = get_object_or_404(ConfiguracionInstagram, pk=cuenta_id) if cuenta_id else ConfiguracionInstagram()
     form = ConexionForm(instance=config)
     if request.method == 'POST':
         accion = request.POST.get('accion', 'guardar')
         if accion == 'guardar':
             form = ConexionForm(request.POST, instance=config)
             if form.is_valid():
-                form.save()
+                config = form.save()
                 cache.clear()
                 messages.success(request, 'Datos guardados. Probá la conexión para confirmar que funciona.')
-                return redirect('igportal:conexion')
+                return redirect('igportal:cuenta', cuenta_id=config.pk)
+        elif not config.pk:
+            return redirect('igportal:conexion')
         elif accion == 'probar':
             try:
                 cli = ClienteInstagram.desde_config(config)
@@ -237,7 +274,7 @@ def conexion(request):
                 messages.success(request, msg)
             except InstagramError as e:
                 messages.error(request, str(e))
-            return redirect('igportal:conexion')
+            return redirect('igportal:cuenta', cuenta_id=config.pk)
         elif accion == 'renovar':
             try:
                 nuevo, seg = ClienteInstagram.desde_config(config).renovar_token()
@@ -248,11 +285,22 @@ def conexion(request):
                 messages.success(request, 'Token renovado por otros 60 días.')
             except InstagramError as e:
                 messages.error(request, str(e))
-            return redirect('igportal:conexion')
+            return redirect('igportal:cuenta', cuenta_id=config.pk)
         elif accion == 'desconectar':
-            config.access_token, config.token_expira, config.username = '', None, ''
+            config.access_token, config.token_expira = '', None
             config.save()
             cache.clear()
-            messages.success(request, 'Cuenta desconectada y token borrado.')
+            messages.success(request, 'Token borrado: la cuenta quedó desconectada.')
+            return redirect('igportal:cuenta', cuenta_id=config.pk)
+        elif accion == 'eliminar':
+            pendientes = config.publicaciones.filter(estado__in=['programada', 'procesando']).count()
+            if pendientes:
+                messages.error(request, f'Tiene {pendientes} publicación(es) programadas o en proceso. '
+                                        'Pasalas a otra cuenta o cancelalas antes de eliminarla.')
+                return redirect('igportal:cuenta', cuenta_id=config.pk)
+            nombre = config.etiqueta
+            config.delete()
+            cache.clear()
+            messages.success(request, f'Cuenta {nombre} eliminada del Hub. Su historial de publicaciones se conserva.')
             return redirect('igportal:conexion')
     return render(request, 'igportal/conexion.html', _ctx(form=form, config=config))

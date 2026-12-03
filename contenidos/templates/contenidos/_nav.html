@@ -1,0 +1,15 @@
+{% comment %}Pestañas del plan y filtro por sistema. Recibe: activa ("calendario" | "tablero"), extra (querystring a conservar){% endcomment %}
+<div class="flex flex-wrap items-center gap-3 justify-between">
+    <div class="flex flex-wrap gap-2 text-sm">
+        <a href="{% url 'contenidos:calendario' %}{% if filtro %}?s={{ filtro }}{% endif %}" class="btn btn-sm {% if activa == 'calendario' %}btn-primary{% else %}btn-ghost{% endif %}">Calendario</a>
+        <a href="{% url 'contenidos:tablero' %}{% if filtro %}?s={{ filtro }}{% endif %}" class="btn btn-sm {% if activa == 'tablero' %}btn-primary{% else %}btn-ghost{% endif %}">Ideas y producción</a>
+        <a href="{% url 'igportal:panel' %}" class="btn btn-sm btn-ghost">Instagram →</a>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Filtrar por sistema">
+        <a href="?{{ extra }}" class="sist {% if not filtro %}on{% endif %}">Todos</a>
+        <a href="?s=corex{% if extra %}&{{ extra }}{% endif %}" class="sist {% if filtro == 'corex' %}on{% endif %}"><i style="background:#6366f1"></i>CoreX</a>
+        {% for x in sistemas %}
+        <a href="?s={{ x.pk }}{% if extra %}&{{ extra }}{% endif %}" class="sist {% if filtro == x.pk|stringformat:'s' %}on{% endif %}"><i style="background:{{ x.color }}"></i>{{ x.nombre }}</a>
+        {% endfor %}
+    </div>
+</div>

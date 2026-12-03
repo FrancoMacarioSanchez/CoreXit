@@ -10,6 +10,19 @@ ESPERAS = 4          # veces que se consulta el estado del archivo en una misma 
 ESPERA_SEG = 2
 
 
+def _cuenta_de(pub):
+    if pub.cuenta_id:
+        if not pub.cuenta.activa:
+            raise InstagramError(f'La cuenta {pub.cuenta} está desactivada. Activala o elegí otra.')
+        return pub.cuenta
+    cuenta = ConfiguracionInstagram.por_defecto()
+    if not cuenta:
+        raise InstagramError('Instagram no está conectado: elegí una cuenta conectada para publicar.')
+    pub.cuenta = cuenta
+    pub.save(update_fields=['cuenta'])
+    return cuenta
+
+
 def avanzar(pub, cliente=None, esperar=True):
     """
     Crea el contenedor si falta, consulta su estado y publica cuando Instagram terminó de procesarlo.
@@ -18,7 +31,7 @@ def avanzar(pub, cliente=None, esperar=True):
     if pub.estado == 'publicada':
         return pub.estado
     try:
-        cli = cliente or ClienteInstagram.desde_config(ConfiguracionInstagram.cargar())
+        cli = cliente or ClienteInstagram.desde_config(_cuenta_de(pub))
         pub.intentos += 1
         if not pub.container_id:
             pub.container_id = cli.crear_contenedor(pub)
@@ -53,8 +66,8 @@ def avanzar(pub, cliente=None, esperar=True):
 def procesar_pendientes(cliente=None):
     """Publica lo programado que ya venció y termina lo que quedó procesando. Devuelve cuántas se tocaron."""
     ahora = timezone.now()
-    pendientes = list(PublicacionInstagram.objects.filter(estado='procesando')) + list(
-        PublicacionInstagram.objects.filter(estado='programada', programada_para__lte=ahora))
+    qs = PublicacionInstagram.objects.select_related('cuenta')
+    pendientes = list(qs.filter(estado='procesando')) + list(qs.filter(estado='programada', programada_para__lte=ahora))
     for pub in pendientes:
         avanzar(pub, cliente, esperar=False)
     return len(pendientes)

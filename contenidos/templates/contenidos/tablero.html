@@ -1,0 +1,101 @@
+{% extends "staff/base.html" %}
+{% block title %}Ideas y producción | CoreX{% endblock %}
+{% block header_title %}Plan de contenidos{% endblock %}
+{% block header_actions %}<a href="{% url 'contenidos:nueva' %}{% if filtro %}?s={{ filtro }}{% endif %}" class="btn btn-primary btn-sm">Nueva pieza</a>{% endblock %}
+{% block extra_head %}{% include "contenidos/_estilos.html" %}{% endblock %}
+
+{% block content %}
+{% include "contenidos/_nav.html" with activa="tablero" extra="" %}
+
+<div class="flex flex-wrap gap-3 items-end">
+    <form method="post" class="card card-pad flex flex-wrap gap-2 items-center campo flex-1 min-w-[18rem]">
+        {% csrf_token %}
+        <input type="hidden" name="volver" value="{{ request.get_full_path }}">
+        <div class="flex-1 min-w-[14rem]">{{ idea_form.titulo }}</div>
+        <div class="w-40">{{ idea_form.servicio }}</div>
+        <div class="w-36">{{ idea_form.canal }}</div>
+        <div class="w-36">{{ idea_form.formato }}</div>
+        <button class="btn btn-primary">Anotar idea</button>
+    </form>
+    <form method="get" class="campo w-60">
+        {% if filtro %}<input type="hidden" name="s" value="{{ filtro }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" placeholder="Buscar en el plan…">
+    </form>
+</div>
+
+<div class="overflow-x-auto pb-2">
+<div class="grid grid-cols-5 gap-4 min-w-[1100px]">
+{% for col in columnas %}
+    <section class="card flex flex-col">
+        <header class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-sm">{{ col.nombre }}</h3>
+            <span class="badge badge-mute" data-cuenta>{{ col.piezas|length }}</span>
+        </header>
+        <div class="col p-2 flex flex-col gap-2 flex-1" data-estado="{{ col.estado }}">
+            {% for p in col.piezas %}
+            <a href="{% url 'contenidos:editar' p.pk %}" class="tarjeta card p-3 block hover:shadow-md transition-shadow" style="--c: {{ p.color }}"
+               {% if p.editable %}draggable="true"{% endif %} data-id="{{ p.pk }}">
+                <p class="font-semibold text-sm leading-snug">{{ p.titulo }}</p>
+                {% if p.idea %}<p class="text-xs muted mt-1 line-clamp-2">{{ p.idea }}</p>{% endif %}
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2 text-[11px]">
+                    <span class="font-semibold whitespace-nowrap" style="color: {{ p.color }}">● {{ p.sistema }}</span>
+                    <span class="muted whitespace-nowrap">{{ p.get_canal_display }} · {{ p.get_formato_display }}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[11px]">
+                    {% if p.fecha %}<span class="badge {% if p.atrasada and not p.automatica %}badge-warn{% else %}badge-mute{% endif %}">📅 {{ p.fecha|date:"d/m H:i" }}</span>{% endif %}
+                    {% if p.automatica %}<span class="badge badge-info">⚡ {{ p.publicacion.cuenta.etiqueta }}</span>{% endif %}
+                    {% if p.error_publicacion %}<span class="badge badge-bad" title="{{ p.error_publicacion }}">⚠ Error en Instagram</span>{% endif %}
+                    {% if p.pilar %}<span class="badge badge-mute">{{ p.pilar }}</span>{% endif %}
+                    {% if p.responsable %}<span class="ml-auto muted">{{ p.responsable.first_name|default:p.responsable.username }}</span>{% endif %}
+                </div>
+            </a>
+            {% empty %}
+            <p class="vacio text-xs muted text-center py-6">{% if col.estado == 'idea' %}Anotá ideas arriba.{% elif col.estado == 'programada' %}Arrastrá acá lo que está listo para que salga solo en Instagram.{% else %}Vacío{% endif %}</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endfor %}
+</div>
+</div>
+<p class="text-xs muted">Arrastrá las tarjetas entre columnas. Al soltar en «Programada», la pieza se programa en Instagram (necesita cuenta, archivo y fecha futura). «Publicada» se completa sola cuando sale. {% if descartadas %}Hay {{ descartadas }} descartada{{ descartadas|pluralize }} que no se muestran.{% endif %}</p>
+{% endblock %}
+
+{% block extra_js %}
+{% include "contenidos/_dnd.html" %}
+<script>
+(function () {
+    let arrastrada = null;
+    const contar = () => document.querySelectorAll('.col').forEach((c) => {
+        c.closest('section').querySelector('[data-cuenta]').textContent = c.querySelectorAll('.tarjeta').length;
+        const vacio = c.querySelector('.vacio'); if (vacio) vacio.hidden = c.querySelector('.tarjeta') !== null;
+    });
+    document.addEventListener('dragstart', (e) => {
+        const el = e.target.closest('.tarjeta[draggable=true]'); if (!el) return;
+        arrastrada = el; el.classList.add('arrastrando'); e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', el.dataset.id);
+    });
+    document.addEventListener('dragend', () => { arrastrada?.classList.remove('arrastrando'); arrastrada = null;
+        document.querySelectorAll('.sobre').forEach((x) => x.classList.remove('sobre')); });
+    document.querySelectorAll('.col').forEach((col) => {
+        col.addEventListener('dragover', (e) => {
+            if (!arrastrada || col.dataset.estado === 'publicada') return;
+            e.preventDefault(); col.classList.add('sobre');
+            const debajo = [...col.querySelectorAll('.tarjeta:not(.arrastrando)')].find((t) => {
+                const r = t.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+            col.insertBefore(arrastrada, debajo || null);
+        });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('sobre'); });
+        col.addEventListener('drop', async (e) => {
+            e.preventDefault(); col.classList.remove('sobre');
+            const el = arrastrada; if (!el) return;
+            const orden = [...col.querySelectorAll('.tarjeta')].map((t) => t.dataset.id);
+            const r = await planPost(`{% url 'contenidos:estado' 0 %}`.replace('/0/', `/${el.dataset.id}/`), { estado: col.dataset.estado, orden });
+            if (!r.ok) { planAviso(r.error, true); setTimeout(() => location.reload(), 1800); return; }
+            contar();
+            if (col.dataset.estado === 'programada') planAviso('Programada: sale sola en Instagram');
+        });
+    });
+    contar();
+})();
+</script>
+{% endblock %}

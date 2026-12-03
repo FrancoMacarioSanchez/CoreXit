@@ -1,22 +1,23 @@
 {% extends "staff/base.html" %}
 {% block title %}Publicaciones de Instagram | CoreX{% endblock %}
 {% block header_title %}Publicaciones de Instagram{% endblock %}
-{% block header_actions %}<a href="{% url 'igportal:nueva' %}" class="btn btn-primary btn-sm">Nueva publicación</a>{% endblock %}
+{% block header_actions %}<a href="{% url 'igportal:nueva' %}{% if cuenta %}?cuenta={{ cuenta }}{% endif %}" class="btn btn-primary btn-sm">Nueva publicación</a>{% endblock %}
 
 {% block content %}
 {% include "igportal/_tabs.html" with activa="publicaciones" %}
-{% if not config.conectado %}
+{% url 'igportal:publicaciones' as destino %}{% include "igportal/_selector_cuentas.html" with actual=cuenta todas=True %}
+{% if not hay_conectada %}
 <div class="p-4 rounded-xl border bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 text-sm">Instagram no está conectado: podés guardar borradores, pero no publicar todavía.</div>
 {% endif %}
 
 <div class="flex flex-wrap gap-2 text-xs">
-    <a href="?" class="badge {% if not estado %}badge-info{% else %}badge-mute{% endif %}">Todas</a>
-    {% for val, nombre in estados %}<a href="?estado={{ val }}" class="badge {% if estado == val %}badge-info{% else %}badge-mute{% endif %}">{{ nombre }} · {% for k, v in conteo.items %}{% if k == val %}{{ v }}{% endif %}{% endfor %}</a>{% endfor %}
+    <a href="?{% if cuenta %}cuenta={{ cuenta }}{% endif %}" class="badge {% if not estado %}badge-info{% else %}badge-mute{% endif %}">Todas</a>
+    {% for val, nombre in estados %}<a href="?estado={{ val }}{% if cuenta %}&cuenta={{ cuenta }}{% endif %}" class="badge {% if estado == val %}badge-info{% else %}badge-mute{% endif %}">{{ nombre }} · {% for k, v in conteo.items %}{% if k == val %}{{ v }}{% endif %}{% endfor %}</a>{% endfor %}
 </div>
 
 <div class="card overflow-hidden"><div class="overflow-x-auto">
 <table class="tbl">
-    <thead><tr><th>Contenido</th><th>Tipo</th><th>Estado</th><th>Cuándo</th><th>Creó</th><th></th></tr></thead>
+    <thead><tr><th>Contenido</th><th>Cuenta</th><th>Tipo</th><th>Estado</th><th>Cuándo</th><th>Creó</th><th></th></tr></thead>
     <tbody>
     {% for p in publicaciones %}
         <tr>
@@ -25,6 +26,8 @@
                 <a href="{{ p.media_url }}" target="_blank" rel="noopener" class="text-xs link truncate block">Ver archivo</a>
                 {% if p.estado == 'error' %}<p class="text-xs text-red-500 mt-1">{{ p.error }}</p>{% endif %}
             </td>
+            <td class="whitespace-nowrap">{% if p.cuenta %}<span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background: {% if p.cuenta.servicio %}{{ p.cuenta.servicio.color }}{% else %}#6366f1{% endif %}"></span>{{ p.cuenta.etiqueta }}</span>{% else %}<span class="muted">—</span>{% endif %}
+                {% if p.pieza %}<a class="block text-[11px] link mt-0.5" href="{% url 'contenidos:editar' p.pieza.pk %}">Ver en el plan</a>{% endif %}</td>
             <td>{{ p.get_tipo_display }}</td>
             <td><span class="badge {% if p.estado == 'publicada' %}badge-ok{% elif p.estado == 'error' %}badge-bad{% elif p.estado == 'programada' or p.estado == 'procesando' %}badge-warn{% else %}badge-mute{% endif %}">{{ p.get_estado_display }}</span>
                 {% if p.vencida %}<span class="block text-[11px] text-amber-500 mt-1">Pasó la hora y no salió: revisá el cron</span>{% endif %}</td>
@@ -52,7 +55,7 @@
             </td>
         </tr>
     {% empty %}
-        <tr><td colspan="6" class="text-center muted py-12">No hay publicaciones todavía.</td></tr>
+        <tr><td colspan="7" class="text-center muted py-12">No hay publicaciones todavía.</td></tr>
     {% endfor %}
     </tbody>
 </table></div></div>
