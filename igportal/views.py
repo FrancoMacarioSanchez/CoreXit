@@ -265,6 +265,9 @@ def cuenta(request, cuenta_id=None):
                 config.ig_user_id = str(p.get('user_id') or config.ig_user_id)
                 config.save()
                 msg = f'Conectado como @{config.username}.'
+                if p.get('otras'):
+                    msg += (f' Tu token también ve: {", ".join("@" + x for x in p["otras"] if x)}. Si querías otra, '
+                            'poné su ID de usuario de Instagram en los datos de la cuenta.')
                 try:
                     usado, total = cli.limite_publicacion()
                     if usado is not None:

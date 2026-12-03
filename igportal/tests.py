@@ -391,3 +391,46 @@ class VariasCuentasTests(TestCase):
         self.client.post(reverse('igportal:nueva'), {'cuenta': self.ent.pk, 'tipo': 'IMAGE',
                                                      'media_url': 'https://x.com/a.jpg', 'accion': 'guardar'})
         self.assertEqual(PublicacionInstagram.objects.get().cuenta, self.ent)
+
+
+class PerfilConTokenDeFacebookTests(TestCase):
+    """Con graph.facebook.com, /me es la persona de Facebook (no tiene user_id): se busca la cuenta en sus páginas."""
+    def _resp(self, cuerpo, estado=200):
+        if estado != 200:
+            return urllib.error.HTTPError('u', estado, 'x', {}, io.BytesIO(json.dumps(cuerpo).encode()))
+        r = mock.MagicMock()
+        r.__enter__.return_value.read.return_value = json.dumps(cuerpo).encode()
+        return r
+
+    def test_busca_la_cuenta_en_las_paginas(self):
+        pedidos = []
+
+        def urlopen(req, timeout=None):
+            pedidos.append(req.full_url)
+            if '/me?' in req.full_url:
+                raise self._resp({'error': {'code': 100, 'message': 'Tried accessing nonexisting field (user_id)'}}, 400)
+            return self._resp({'data': [{'name': 'Página Rumbo', 'instagram_business_account': {
+                'id': '1784', 'username': 'enrumbo.app', 'followers_count': 10}}]})
+        cli = ClienteInstagram('EAAB', '', 'https://graph.facebook.com')
+        with mock.patch('urllib.request.urlopen', side_effect=urlopen):
+            p = cli.perfil()
+        self.assertEqual((p['user_id'], p['username']), ('1784', 'enrumbo.app'))
+        self.assertIn('me/accounts', pedidos[-1])
+
+    def test_con_id_cargado_va_directo(self):
+        def urlopen(req, timeout=None):
+            self.assertIn('/1784?', req.full_url)
+            return self._resp({'id': '1784', 'username': 'enrumbo.app'})
+        with mock.patch('urllib.request.urlopen', side_effect=urlopen):
+            p = ClienteInstagram('EAAB', '1784', 'https://graph.facebook.com').perfil()
+        self.assertEqual(p['user_id'], '1784')
+
+    def test_sin_cuenta_vinculada_explica(self):
+        def urlopen(req, timeout=None):
+            if '/me?' in req.full_url:
+                raise self._resp({'error': {'code': 100, 'message': 'nonexisting field (user_id)'}}, 400)
+            return self._resp({'data': [{'name': 'Página sin IG'}]})
+        with mock.patch('urllib.request.urlopen', side_effect=urlopen):
+            with self.assertRaises(InstagramError) as e:
+                ClienteInstagram('EAAB', '', 'https://graph.facebook.com').perfil()
+        self.assertIn('página de Facebook', str(e.exception))

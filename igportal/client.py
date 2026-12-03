@@ -71,9 +71,43 @@ class ClienteInstagram:
             raise InstagramError('Instagram devolvió una respuesta ilegible.') from None
 
     # -------------------------------------------------------------- lectura
+    CAMPOS_PERFIL = 'username,name,profile_picture_url,followers_count,follows_count,media_count'
+
     def perfil(self):
-        return self._pedir('GET', 'me', {
-            'fields': 'user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count'})
+        """
+        Datos de la cuenta de Instagram. Funciona con los dos tipos de token:
+        - Instagram Login (graph.instagram.com): /me es la cuenta de Instagram.
+        - Facebook Login (graph.facebook.com): /me es la persona de Facebook; la cuenta de Instagram
+          se busca en las páginas que administra (instagram_business_account).
+        Siempre devuelve 'user_id' con el ID de Instagram que se usa para publicar.
+        """
+        if self.ig_user_id != 'me':
+            try:
+                d = self._pedir('GET', self.ig_user_id, {'fields': 'id,' + self.CAMPOS_PERFIL})
+                if d.get('username'):
+                    return {**d, 'user_id': d.get('id')}
+            except InstagramError as e:
+                if e.codigo not in (100, 803):
+                    raise
+        try:
+            return self._pedir('GET', 'me', {'fields': 'user_id,account_type,' + self.CAMPOS_PERFIL})
+        except InstagramError as e:
+            if e.codigo != 100:
+                raise
+        # El token no es de Instagram Login: buscar la cuenta de Instagram en las páginas de Facebook.
+        try:
+            paginas = self._pedir('GET', 'me/accounts', {
+                'fields': 'name,instagram_business_account{id,' + self.CAMPOS_PERFIL + '}', 'limit': 50}).get('data', [])
+        except InstagramError:
+            paginas = []
+        cuentas = [p['instagram_business_account'] for p in paginas if p.get('instagram_business_account')]
+        if not cuentas:
+            raise InstagramError(
+                'El token es de Facebook pero no encontré ninguna cuenta de Instagram profesional vinculada a tus páginas. '
+                'Vinculá la cuenta a una página de Facebook, o generá el token con «API con inicio de sesión de Instagram» '
+                'y usá el servidor https://graph.instagram.com.', 100)
+        ig = cuentas[0]
+        return {**ig, 'user_id': ig.get('id'), 'account_type': 'BUSINESS', 'otras': [c.get('username') for c in cuentas[1:]]}
 
     def medios(self, limite=12):
         d = self._pedir('GET', f'{self.ig_user_id}/media', {
@@ -131,6 +165,9 @@ class ClienteInstagram:
 
     def renovar_token(self):
         """Devuelve (nuevo_token, segundos_de_vida). El token debe tener más de 24 h y no estar vencido."""
+        if 'graph.facebook.com' in self.host:
+            raise InstagramError('Los tokens de Facebook no se renuevan desde acá: generá uno nuevo de larga duración '
+                                 'en developers.facebook.com y pegalo en los datos de la cuenta.')
         d = self._pedir('GET', 'refresh_access_token', {'grant_type': 'ig_refresh_token', 'access_token': self.token},
                         versionado=False)
         return d['access_token'], int(d.get('expires_in', 0))
