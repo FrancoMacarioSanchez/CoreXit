@@ -4,7 +4,6 @@
 {% block header_title %}Panel ejecutivo{% endblock %}
 
 {% block content %}
-{% include "novedades/_destacadas.html" %}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
     {% with v=kpis.mrr|pesos a=kpis.arr|pesos %}{% include "partials/kpi.html" with titulo="MRR" valor=v color="!text-emerald-500" pie="ARR "|add:a %}{% endwith %}
     {% with p=kpis.clientes_activos|stringformat:"s"|add:" con servicio activo" %}{% include "partials/kpi.html" with titulo="Clientes" valor=kpis.clientes pie=p %}{% endwith %}
@@ -17,14 +16,39 @@
         <h3 class="card-title mb-4">Facturado vs. cobrado (12 meses)</h3>
         <div class="h-72"><canvas id="chartIngresos"></canvas></div>
     </div>
-    <div class="card card-pad">
-        <h3 class="card-title mb-4">Suscripciones activas por SaaS</h3>
-        <div class="h-56"><canvas id="chartServicios"></canvas></div>
-        {% if not chart_servicios.data %}<p class="text-sm muted text-center -mt-32">Sin suscripciones activas.</p>{% endif %}
+    <div class="card flex flex-col overflow-hidden">
+        <div class="p-5 pb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h3 class="card-title flex items-center gap-2 min-w-0">Novedades
+                {% if novedades_sin_leer %}<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-indigo-500/15 text-indigo-500 whitespace-nowrap" title="Sin leer">{{ novedades_sin_leer }} sin leer</span>{% endif %}</h3>
+            <div class="flex items-center gap-2">
+                {% if puede_publicar_novedades %}<a href="{% url 'novedades:nueva' %}" class="btn btn-primary btn-sm whitespace-nowrap" title="Publicar una novedad">+ Nueva</a>{% endif %}
+                <a href="{% url 'novedades:feed' %}" class="text-xs link whitespace-nowrap">Ver todas</a>
+            </div>
+        </div>
+        <div class="flex-1 overflow-y-auto max-h-80 px-3 pb-3 space-y-1.5">
+            {% for n in novedades_panel %}
+            <a href="{% url 'novedades:detalle' n.pk %}" class="block rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 {% if not n.leida %}bg-indigo-500/5{% endif %}">
+                <div class="flex items-center gap-2 text-[11px]">
+                    {% if not n.leida %}<span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0" title="Sin leer"></span>{% endif %}
+                    {% if n.fijada %}<span>📌</span>{% endif %}
+                    {% include "novedades/_tipo.html" %}
+                    <span class="muted ml-auto whitespace-nowrap">{{ n.publicar_desde|date:"d/m" }}</span>
+                </div>
+                <p class="font-semibold text-sm leading-snug mt-1.5 {% if n.leida %}text-slate-500 dark:text-slate-400{% endif %}">{{ n.titulo }}</p>
+                <p class="text-xs muted mt-0.5 line-clamp-2">{{ n.cuerpo|striptags|truncatechars:120 }}</p>
+            </a>
+            {% empty %}
+            <div class="text-center py-10">
+                <p class="text-3xl">📭</p>
+                <p class="text-sm muted mt-2">Todavía no hay novedades.</p>
+                {% if puede_publicar_novedades %}<a href="{% url 'novedades:nueva' %}" class="btn btn-primary btn-sm mt-4">Publicar la primera</a>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
     <div class="card overflow-hidden">
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between"><h3 class="card-title">Renuevan en los próximos 15 días</h3></div>
         <table class="tbl"><tbody>
@@ -57,6 +81,11 @@
                 </tr>
             {% empty %}<tr><td class="muted text-center py-6">Bandeja vacía 🎉</td></tr>{% endfor %}
         </tbody></table>
+    </div>
+    <div class="card card-pad">
+        <h3 class="card-title mb-4">Suscripciones activas por SaaS</h3>
+        <div class="h-56"><canvas id="chartServicios"></canvas></div>
+        {% if not chart_servicios.data %}<p class="text-sm muted text-center -mt-32">Sin suscripciones activas.</p>{% endif %}
     </div>
     <div class="card overflow-hidden">
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between"><h3 class="card-title">Sistemas sin aprovisionar o con error</h3>{% if rol_dev %}<a href="{% url 'devpanel:inicio' %}" class="text-xs link">Panel dev →</a>{% endif %}</div>

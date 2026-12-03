@@ -146,3 +146,15 @@ class PublicarTests(Base):
         with mock.patch('notificaciones.servicio.notificar'):
             call_command('publicar_instagram', stdout=salida)
         self.assertIn('1 novedad(es) programadas avisadas', salida.getvalue())
+
+
+class PanelEjecutivoTests(Base):
+    def test_el_inicio_de_staff_muestra_las_novedades(self):
+        self.nov(titulo='Reunión el lunes', audiencia='equipo')
+        self.nov(titulo='Solo para clientes')
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('staff:inicio'))
+        self.assertContains(r, 'Reunión el lunes')
+        self.assertNotContains(r, 'Solo para clientes')
+        self.assertContains(r, '1 sin leer')
+        self.assertContains(r, reverse('novedades:nueva'))

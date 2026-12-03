@@ -31,8 +31,14 @@ def inicio(request):
     contrataciones = Contratacion.objects.select_related('plan__servicio', 'cliente')
     mrr = finanzas.mrr(contrataciones)
     cobranza = finanzas.resumen_cobranza()
+    from novedades.models import Lectura, Novedad
+    novedades = list(Novedad.visibles_para(request.user).select_related('servicio')[:5])
+    leidas = set(Lectura.objects.filter(usuario=request.user, novedad__in=novedades).values_list('novedad_id', flat=True))
+    for n in novedades:
+        n.leida = n.pk in leidas
     return render(request, 'staff/inicio.html', _ctx(
         'inicio',
+        novedades_panel=novedades,
         kpis={
             'mrr': mrr, 'arr': mrr * 12,
             'clientes': ClienteProfile.objects.count(),
