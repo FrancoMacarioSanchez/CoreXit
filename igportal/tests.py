@@ -50,6 +50,9 @@ class Falso:
     def metrica_total(self, m, d, h):
         return 4242
 
+    def diagnostico(self):
+        return [('Ver publicaciones', True, ''), ('Estadísticas', True, ''), ('Publicar (cupo diario)', True, '')]
+
     def alcance_diario(self, d, h):
         return [{'value': 10, 'end_time': '2026-11-12T08:00:00+0000'}]
 
@@ -473,3 +476,31 @@ class InicioUnificadoTests(TestCase):
             p = ClienteInstagram('EAAB', '', 'https://graph.facebook.com').perfil()
         self.assertEqual((p['user_id'], p['username']), ('1784100', 'enrumbo.app'))
         self.assertFalse(any('me/accounts' in u for u in pedidos))
+
+
+class DiagnosticoTests(TestCase):
+    def test_dice_que_parte_bloquea_meta(self):
+        cli = ClienteInstagram('EAAB', '1784', 'https://graph.facebook.com')
+
+        def pedir(metodo, ruta, params=None, versionado=True):
+            if ruta.endswith('/media') or 'insights' in ruta:
+                raise InstagramError('Falta un permiso en la app de Meta: API access blocked.', 200)
+            return {'data': [{'quota_usage': 1, 'config': {'quota_total': 50}}]}
+        with mock.patch.object(cli, '_pedir', side_effect=pedir):
+            r = cli.diagnostico()
+        self.assertEqual([(n, ok) for n, ok, _ in r],
+                         [('Ver publicaciones', False), ('Estadísticas', False), ('Publicar (cupo diario)', True)])
+
+    def test_perfil_bloqueado_usa_campos_minimos(self):
+        cli = ClienteInstagram('EAAB', '1784', 'https://graph.facebook.com')
+        pedidos = []
+
+        def pedir(metodo, ruta, params=None, versionado=True):
+            pedidos.append(params.get('fields'))
+            if 'followers_count' in (params.get('fields') or ''):
+                raise InstagramError('API access blocked.', 200)
+            return {'id': '1784', 'username': 'enrumbo.app'}
+        with mock.patch.object(cli, '_pedir', side_effect=pedir):
+            p = cli.perfil()
+        self.assertEqual((p['user_id'], p['username']), ('1784', 'enrumbo.app'))
+        self.assertEqual(pedidos[-1], 'id,username')

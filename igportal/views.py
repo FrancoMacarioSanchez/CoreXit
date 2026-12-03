@@ -268,13 +268,15 @@ def cuenta(request, cuenta_id=None):
                 if p.get('otras'):
                     msg += (f' Tu token también ve: {", ".join("@" + x for x in p["otras"] if x)}. Si querías otra, '
                             'poné su ID de usuario de Instagram en los datos de la cuenta.')
-                try:
-                    usado, total = cli.limite_publicacion()
-                    if usado is not None:
-                        msg += f' Publicaciones de las últimas 24 h: {usado} de {total}.'
-                except InstagramError:
-                    pass
-                messages.success(request, msg)
+                pruebas = cli.diagnostico()
+                fallan = [(n, d) for n, ok, d in pruebas if not ok]
+                if fallan:
+                    msg += ' Pero Meta bloquea: ' + '; '.join(f'{n} ({d})' for n, d in fallan) + '.'
+                    msg += (' Revisá en developers.facebook.com que la app tenga esos permisos (en «Permisos y '
+                            'funciones») y que la cuenta haya aceptado la invitación de probador.')
+                    messages.warning(request, msg)
+                else:
+                    messages.success(request, msg + ' Lectura, estadísticas y publicación funcionan.')
             except InstagramError as e:
                 messages.error(request, str(e))
             return redirect('igportal:cuenta', cuenta_id=config.pk)

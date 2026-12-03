@@ -84,13 +84,14 @@ class ClienteInstagram:
         Siempre devuelve 'user_id' con el ID de Instagram que se usa para publicar.
         """
         if self.ig_user_id != 'me':
-            try:
-                d = self._pedir('GET', self.ig_user_id, {'fields': 'id,' + self.CAMPOS_PERFIL})
-                if d.get('username'):
-                    return {**d, 'user_id': d.get('id')}
-            except InstagramError as e:
-                if e.codigo not in (100, 803):
-                    raise
+            for campos in ('id,' + self.CAMPOS_PERFIL, 'id,username'):   # si algún campo está bloqueado, el mínimo
+                try:
+                    d = self._pedir('GET', self.ig_user_id, {'fields': campos})
+                    if d.get('username'):
+                        return {**d, 'user_id': d.get('id')}
+                except InstagramError as e:
+                    if e.codigo not in (100, 803, 10, 200):
+                        raise
         try:
             return self._pedir('GET', 'me', {'fields': 'user_id,account_type,' + self.CAMPOS_PERFIL})
         except InstagramError as e:
@@ -158,6 +159,25 @@ class ClienteInstagram:
             texto += ' (Meta respondió: ' + '; '.join(errores) + ')'
         return texto + (' Generalo de nuevo eligiendo la página y la cuenta de Instagram, o usá un token de «API con inicio '
                         'de sesión de Instagram» con el servidor https://graph.instagram.com.')
+
+    def diagnostico(self):
+        """Prueba cada parte de la API por separado. Devuelve [(nombre, ok, detalle)]."""
+        import time
+
+        ahora = int(time.time())
+        pruebas = [
+            ('Ver publicaciones', lambda: self.medios(limite=1)),
+            ('Estadísticas', lambda: self.metrica_total('reach', ahora - 2 * 86400, ahora)),
+            ('Publicar (cupo diario)', self.limite_publicacion),
+        ]
+        resultado = []
+        for nombre, prueba in pruebas:
+            try:
+                prueba()
+                resultado.append((nombre, True, ''))
+            except InstagramError as e:
+                resultado.append((nombre, False, str(e)))
+        return resultado
 
     def medios(self, limite=12):
         d = self._pedir('GET', f'{self.ig_user_id}/media', {
