@@ -425,12 +425,51 @@ class PerfilConTokenDeFacebookTests(TestCase):
             p = ClienteInstagram('EAAB', '1784', 'https://graph.facebook.com').perfil()
         self.assertEqual(p['user_id'], '1784')
 
-    def test_sin_cuenta_vinculada_explica(self):
+    def test_sin_cuenta_vinculada_dice_que_permisos_faltan(self):
         def urlopen(req, timeout=None):
             if '/me?' in req.full_url:
                 raise self._resp({'error': {'code': 100, 'message': 'nonexisting field (user_id)'}}, 400)
+            if 'me/permissions' in req.full_url:
+                return self._resp({'data': [{'permission': 'instagram_basic', 'status': 'granted'},
+                                            {'permission': 'pages_show_list', 'status': 'declined'}]})
             return self._resp({'data': [{'name': 'Página sin IG'}]})
         with mock.patch('urllib.request.urlopen', side_effect=urlopen):
             with self.assertRaises(InstagramError) as e:
                 ClienteInstagram('EAAB', '', 'https://graph.facebook.com').perfil()
-        self.assertIn('página de Facebook', str(e.exception))
+        self.assertIn('faltan estos permisos: pages_show_list', str(e.exception))
+        self.assertNotIn('instagram_basic,', str(e.exception))
+
+    def test_cuenta_en_un_portfolio_comercial(self):
+        def urlopen(req, timeout=None):
+            if '/me?' in req.full_url:
+                raise self._resp({'error': {'code': 100, 'message': 'nonexisting field (user_id)'}}, 400)
+            if 'me/accounts' in req.full_url:
+                return self._resp({'data': []})
+            return self._resp({'data': [{'name': 'CoreX', 'owned_pages': {'data': [
+                {'name': 'Rumbo', 'instagram_business_account': {'id': '99', 'username': 'enrumbo.app'}}]}}]})
+        with mock.patch('urllib.request.urlopen', side_effect=urlopen):
+            p = ClienteInstagram('EAAB', '', 'https://graph.facebook.com').perfil()
+        self.assertEqual((p['user_id'], p['username']), ('99', 'enrumbo.app'))
+
+
+class InicioUnificadoTests(TestCase):
+    """Apps nuevas de Meta: token de usuario del sistema; la cuenta sale de me/assigned_instagram_accounts."""
+    def test_toma_la_cuenta_asignada(self):
+        pedidos = []
+
+        def urlopen(req, timeout=None):
+            pedidos.append(req.full_url)
+            r = mock.MagicMock()
+            if '/me?' in req.full_url:
+                raise urllib.error.HTTPError('u', 400, 'x', {}, io.BytesIO(json.dumps(
+                    {'error': {'code': 100, 'message': 'nonexisting field (user_id)'}}).encode()))
+            if 'assigned_instagram_accounts' in req.full_url:
+                cuerpo = {'data': [{'id': '1784100'}]}
+            else:
+                cuerpo = {'id': '1784100', 'username': 'enrumbo.app', 'followers_count': 7}
+            r.__enter__.return_value.read.return_value = json.dumps(cuerpo).encode()
+            return r
+        with mock.patch('urllib.request.urlopen', side_effect=urlopen):
+            p = ClienteInstagram('EAAB', '', 'https://graph.facebook.com').perfil()
+        self.assertEqual((p['user_id'], p['username']), ('1784100', 'enrumbo.app'))
+        self.assertFalse(any('me/accounts' in u for u in pedidos))

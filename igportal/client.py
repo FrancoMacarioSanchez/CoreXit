@@ -75,8 +75,10 @@ class ClienteInstagram:
 
     def perfil(self):
         """
-        Datos de la cuenta de Instagram. Funciona con los dos tipos de token:
+        Datos de la cuenta de Instagram. Funciona con los tres tipos de token:
         - Instagram Login (graph.instagram.com): /me es la cuenta de Instagram.
+        - Inicio de sesión unificado (graph.facebook.com, apps nuevas): las cuentas compartidas están en
+          me/assigned_instagram_accounts.
         - Facebook Login (graph.facebook.com): /me es la persona de Facebook; la cuenta de Instagram
           se busca en las páginas que administra (instagram_business_account).
         Siempre devuelve 'user_id' con el ID de Instagram que se usa para publicar.
@@ -94,20 +96,68 @@ class ClienteInstagram:
         except InstagramError as e:
             if e.codigo != 100:
                 raise
-        # El token no es de Instagram Login: buscar la cuenta de Instagram en las páginas de Facebook.
+        # El token no es de Instagram Login: buscar la cuenta de Instagram que comparte.
+        campos_ig = 'instagram_business_account{id,' + self.CAMPOS_PERFIL + '}'
+        cuentas, errores = [], []
+        # 1) Inicio de sesión unificado (apps nuevas de Meta): el token es de un usuario del sistema y las
+        #    cuentas compartidas se listan en me/assigned_instagram_accounts (no hace falta página de Facebook).
         try:
-            paginas = self._pedir('GET', 'me/accounts', {
-                'fields': 'name,instagram_business_account{id,' + self.CAMPOS_PERFIL + '}', 'limit': 50}).get('data', [])
-        except InstagramError:
-            paginas = []
-        cuentas = [p['instagram_business_account'] for p in paginas if p.get('instagram_business_account')]
+            for a in self._pedir('GET', 'me/assigned_instagram_accounts', {'limit': 50}).get('data', []):
+                if not a.get('id'):
+                    continue
+                try:
+                    a = {**a, **self._pedir('GET', a['id'], {'fields': 'id,' + self.CAMPOS_PERFIL})}
+                except InstagramError:
+                    pass
+                cuentas.append(a)
+        except InstagramError as e:
+            if e.codigo not in (100, 200, 10):
+                errores.append(f'cuentas asignadas: {e}')
+        # 2) Facebook Login: la cuenta de Instagram cuelga de una página.
         if not cuentas:
-            raise InstagramError(
-                'El token es de Facebook pero no encontré ninguna cuenta de Instagram profesional vinculada a tus páginas. '
-                'Vinculá la cuenta a una página de Facebook, o generá el token con «API con inicio de sesión de Instagram» '
-                'y usá el servidor https://graph.instagram.com.', 100)
+            try:
+                paginas = self._pedir('GET', 'me/accounts', {'fields': 'name,' + campos_ig, 'limit': 100}).get('data', [])
+                cuentas = [p['instagram_business_account'] for p in paginas if p.get('instagram_business_account')]
+            except InstagramError as e:
+                errores.append(f'páginas: {e}')
+        if not cuentas:
+            # Páginas que son de un portfolio comercial (Business Manager) no siempre aparecen en me/accounts.
+            try:
+                negocios = self._pedir('GET', 'me/businesses', {
+                    'fields': f'name,owned_pages{{name,{campos_ig}}},client_pages{{name,{campos_ig}}}', 'limit': 50}).get('data', [])
+                for n in negocios:
+                    for grupo in ('owned_pages', 'client_pages'):
+                        cuentas += [p['instagram_business_account'] for p in (n.get(grupo) or {}).get('data', [])
+                                    if p.get('instagram_business_account')]
+            except InstagramError as e:
+                errores.append(f'portfolios: {e}')
+        if not cuentas:
+            raise InstagramError(self._sin_cuenta(errores), 100)
         ig = cuentas[0]
         return {**ig, 'user_id': ig.get('id'), 'account_type': 'BUSINESS', 'otras': [c.get('username') for c in cuentas[1:]]}
+
+    PERMISOS_FACEBOOK = ['pages_show_list', 'instagram_basic', 'instagram_content_publish', 'pages_read_engagement',
+                         'instagram_manage_comments', 'instagram_manage_insights', 'business_management']
+
+    def _sin_cuenta(self, errores):
+        """Explica por qué un token de Facebook no ve ninguna cuenta de Instagram, con los permisos que le faltan."""
+        texto = ('El token es de Facebook pero no ve ninguna cuenta de Instagram profesional. Si lo generaste en '
+                 '«API setup with Unified login», al conectar tenés que elegir el portfolio comercial y tildar la cuenta '
+                 'de Instagram.')
+        try:
+            dados = {p['permission'] for p in self._pedir('GET', 'me/permissions').get('data', []) if p.get('status') == 'granted'}
+            faltan = [p for p in self.PERMISOS_FACEBOOK if p not in dados]
+            if faltan:
+                texto += ' Al token le faltan estos permisos: ' + ', '.join(faltan) + '.'
+            else:
+                texto += (' Tiene los permisos, así que lo más probable es que al generarlo no hayas tildado la página '
+                          'y la cuenta de Instagram en la ventana «Elegir a qué querés dar acceso».')
+        except InstagramError:
+            pass
+        if errores:
+            texto += ' (Meta respondió: ' + '; '.join(errores) + ')'
+        return texto + (' Generalo de nuevo eligiendo la página y la cuenta de Instagram, o usá un token de «API con inicio '
+                        'de sesión de Instagram» con el servidor https://graph.instagram.com.')
 
     def medios(self, limite=12):
         d = self._pedir('GET', f'{self.ig_user_id}/media', {
