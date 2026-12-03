@@ -165,6 +165,9 @@ MP_ACCESS_TOKEN = env('MP_ACCESS_TOKEN', '')
 MP_WEBHOOK_SECRET = env('MP_WEBHOOK_SECRET', '')
 MP_MONEDA = env('MP_MONEDA', 'ARS')
 
+# Landing de Rumbo en corexit.tech: el plan gratis lleva a la app
+RUMBO_URL = env('RUMBO_URL', 'https://enrumbo.com.ar')
+
 # Servicios con banco global de fotos (moderación en Hub → Banco de fotos)
 BANCO_FOTOS_SERVICIOS = env_list('BANCO_FOTOS_SERVICIOS', 'gestionar')
 

@@ -1,12 +1,12 @@
-{# Planes desde la base del Hub. Espera: planes (dicts con plan, lineas, destacado, con_precio), producto, #}
-{# y opcionalmente filas_limites, filas_funciones, nota_planes, etiqueta_anual. #}
+{# Planes desde la base del Hub (views.armar_planes). Espera: planes, producto, hay_anual, etiqueta_anual #}
+{# y opcionalmente filas_limites, filas_funciones, nota_planes. #}
 <section id="planes" class="relative py-28 md:py-36">
     <div class="max-w-7xl mx-auto px-5">
         <div class="text-center max-w-2xl mx-auto mb-14">
             <p class="eyebrow mb-4" data-rv="up">Planes</p>
             <h2 class="display text-4xl md:text-6xl font-bold tx mb-5" data-split>{{ titulo_planes|default:"Un plan para cada etapa." }}</h2>
             <p class="tx-2 text-lg mb-9" data-rv="up">{{ subtitulo_planes|default:"Empezá hoy y cambiá de plan cuando lo necesites, sin perder nada." }}</p>
-            {% if planes %}
+            {% if planes and hay_anual %}
             <div class="billing" data-rv="zoom" role="group" aria-label="Período de facturación">
                 <span class="pill" aria-hidden="true"></span>
                 <button type="button" data-billing="mensual">Mensual</button>
@@ -24,9 +24,12 @@
                 <p class="eyebrow mb-2">{{ producto }}</p>
                 <h3 class="display text-3xl font-bold tx">{{ d.plan.nombre }}</h3>
                 <div class="my-7">
-                    {% if d.con_precio %}
+                    {% if d.gratis %}
+                    <p class="display text-5xl font-bold tx">Gratis</p>
+                    <p class="text-xs tx-3 mt-1">para siempre, sin tarjeta</p>
+                    {% elif d.con_precio %}
                     <p class="display text-5xl font-bold tx"><span class="price" data-mensual="{{ d.plan.precio_mensual|floatformat:0 }}" data-anual="{{ d.plan.precio_anual|floatformat:0 }}">${{ d.plan.precio_mensual|floatformat:0 }}</span></p>
-                    <p class="text-xs tx-3 mt-1 label-periodo">por mes</p>
+                    <p class="text-xs tx-3 mt-1"><span class="label-periodo" {% if not d.con_anual %}data-solo-mensual{% endif %}>por mes</span>{% if d.ahorro %} <span class="ahorro hidden font-bold tx-a">· ahorrás {{ d.ahorro }}%</span>{% endif %}</p>
                     {% else %}
                     <p class="display text-4xl font-bold tx">Próximamente</p>
                     <p class="text-xs tx-3 mt-1">Precio a confirmar</p>
@@ -37,8 +40,12 @@
                     <li class="flex items-start gap-3"><i class="ph-bold ph-check-circle text-lg tx-a shrink-0"></i><span>{{ linea }}</span></li>
                     {% endfor %}
                 </ul>
-                {% if d.con_precio %}
-                <a href="{% url 'registro_plan' d.plan.id 'mensual' %}" data-plan-id="{{ d.plan.id }}" class="btn-registro-plan btn {% if d.destacado %}btn-primary{% else %}btn-ghost{% endif %} w-full" data-magnetic>
+                {% if d.gratis %}
+                <a href="{% if d.url_gratis %}{{ d.url_gratis }}{% else %}{% url 'registro_plan' d.plan.id 'mensual' %}{% endif %}" class="btn {% if d.destacado %}btn-primary{% else %}btn-ghost{% endif %} w-full" data-magnetic>
+                    Empezar gratis <i class="ph-bold ph-arrow-right arrow"></i>
+                </a>
+                {% elif d.con_precio %}
+                <a href="{% url 'registro_plan' d.plan.id 'mensual' %}" data-plan-id="{{ d.plan.id }}" {% if d.con_anual %}data-anual-ok{% endif %} class="btn-registro-plan btn {% if d.destacado %}btn-primary{% else %}btn-ghost{% endif %} w-full" data-magnetic>
                     Elegir {{ d.plan.nombre }} <i class="ph-bold ph-arrow-right arrow"></i>
                 </a>
                 {% else %}
@@ -52,6 +59,15 @@
             </div>
             {% endfor %}
         </div>
+
+        {% if planes %}
+        <div class="mt-12 flex flex-wrap justify-center gap-x-7 gap-y-3 text-sm tx-2" data-rv="up">
+            <span class="flex items-center gap-2"><i class="ph-fill ph-arrows-clockwise tx-a text-lg"></i> Débito automático con Mercado Pago</span>
+            <span class="flex items-center gap-2"><i class="ph-fill ph-receipt tx-a text-lg"></i> Factura electrónica cada mes</span>
+            <span class="flex items-center gap-2"><i class="ph-fill ph-lightning tx-a text-lg"></i> Tu sistema listo al pagar</span>
+            <span class="flex items-center gap-2"><i class="ph-fill ph-hand-waving tx-a text-lg"></i> Sin permanencia</span>
+        </div>
+        {% endif %}
 
         {% if planes and filas_limites or planes and filas_funciones %}
         <div class="mt-20 max-w-6xl mx-auto" data-rv="up">

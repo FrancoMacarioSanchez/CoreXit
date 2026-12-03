@@ -1,0 +1,204 @@
+{% extends 'landing/_base.html' %}
+{% block title %}Rumbo — El viaje en grupo, organizado en una sola app{% endblock %}
+{% block description %}Rumbo junta los vuelos en vivo, el itinerario, el mapa, las ideas, los gastos compartidos y las listas de tu viaje en grupo. Gratis para empezar. Un producto de CoreX.{% endblock %}
+{% block og_title %}Rumbo — El viaje en grupo, sin el caos del chat{% endblock %}
+{% block og_description %}Vuelos en vivo, itinerario, mapa, gastos compartidos y listas para viajar en grupo.{% endblock %}
+{% block accent %}--a1: 37 99 235; --a2: 14 165 233; --a3: 250 204 21; --on-accent: 255 255 255;{% endblock %}
+
+{% block brand_url %}{% url 'rumbo' %}{% endblock %}
+{% block brand %}
+<span class="w-9 h-9 rounded-xl accent-fill grid place-items-center text-lg"><i class="ph-fill ph-airplane-tilt"></i></span>
+<span class="display text-xl font-bold tx">Rum<span class="grad-text">bo</span></span>
+{% endblock %}
+{% block nav_links %}
+<a href="#funciones" class="nav-link">Funciones</a>
+<a href="#pasos" class="nav-link">Cómo funciona</a>
+<a href="#planes" class="nav-link">Planes</a>
+{% endblock %}
+{% block nav_links_mobile %}
+<a href="#funciones" class="nav-link">Funciones</a>
+<a href="#pasos" class="nav-link">Cómo funciona</a>
+<a href="#planes" class="nav-link">Planes</a>
+<a href="{{ rumbo_url }}/app/" class="nav-link">Abrir Rumbo</a>
+{% endblock %}
+{% block nav_cta %}<span class="hidden sm:inline-flex"><a href="{{ rumbo_url }}/app/login" class="btn btn-primary !py-2.5 !px-5 !text-sm" data-magnetic>Crear mi viaje</a></span>{% endblock %}
+
+{% block content %}
+<!-- HERO -->
+<section class="relative min-h-[100svh] flex items-center pt-32 pb-16 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam"></div></div>
+    <div class="relative max-w-7xl mx-auto px-5 grid lg:grid-cols-[1.15fr_1fr] gap-14 items-center w-full">
+        <div class="text-center lg:text-left">
+            <span class="chip chip-a mb-8" data-rv="down"><span class="dot-live"></span> Para viajar en grupo, sin el caos del chat</span>
+            <h1 class="display text-[2.8rem] leading-[1.02] sm:text-7xl lg:text-[5.4rem] font-bold tx" data-split>
+                Todo el viaje, <span class="grad-text">en un solo lugar.</span>
+            </h1>
+            <p class="mt-7 text-lg md:text-xl tx-2 max-w-xl mx-auto lg:mx-0" data-rv="up" style="--i:4">
+                Vuelos que se actualizan solos, el itinerario de cada día, un mapa con todo, las ideas votadas y los gastos divididos. Mandás un link y el grupo entra, sin instalar nada.
+            </p>
+            <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center lg:justify-start" data-rv="up" style="--i:6">
+                <a href="{{ rumbo_url }}/app/login" class="btn btn-primary" data-magnetic>Crear mi viaje gratis <i class="ph-bold ph-arrow-right arrow"></i></a>
+                <a href="#funciones" class="btn btn-ghost" data-magnetic>Ver qué hace</a>
+            </div>
+            <div class="mt-8 flex flex-wrap justify-center lg:justify-start gap-x-6 gap-y-2 text-xs tx-3" data-rv="up" style="--i:7">
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> Gratis para empezar</span>
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> Entrás con Google</span>
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> Funciona sin señal</span>
+            </div>
+        </div>
+
+        <!-- Teléfono: tablero del viaje -->
+        <div class="relative flex justify-center" aria-hidden="true">
+            <div class="absolute inset-10 rounded-full blur-3xl opacity-60" style="background: radial-gradient(circle, rgb(var(--a1) / .45), transparent 70%)"></div>
+            <div class="phone relative" data-tilt="6" data-rv="flip">
+                <div class="phone-screen">
+                    <div class="phone-notch"></div>
+                    <div class="p-5">
+                        <p class="text-[11px] tx-3">Faltan 12 días</p>
+                        <p class="display text-xl font-bold tx">Bariloche con amigos</p>
+                        <div class="flex -space-x-2 mt-3">
+                            <span class="w-7 h-7 rounded-full border-2 grid place-items-center text-[10px] font-bold text-white" style="background:#2563eb;border-color:var(--bg)">FS</span>
+                            <span class="w-7 h-7 rounded-full border-2 grid place-items-center text-[10px] font-bold text-white" style="background:#f59e0b;border-color:var(--bg)">MA</span>
+                            <span class="w-7 h-7 rounded-full border-2 grid place-items-center text-[10px] font-bold text-white" style="background:#10b981;border-color:var(--bg)">LG</span>
+                            <span class="w-7 h-7 rounded-full border-2 grid place-items-center text-[10px] font-bold text-white" style="background:#ec4899;border-color:var(--bg)">+5</span>
+                        </div>
+                        <div class="mt-5 rounded-2xl p-4 text-white" style="background: linear-gradient(135deg, #0f1f4b, #1d4ed8)">
+                            <div class="flex justify-between text-[10px] opacity-75"><span>AR 1672</span><span>Vie 16 · 07:40</span></div>
+                            <div class="flex items-center justify-between mt-2"><b class="display text-2xl">AEP</b><i class="ph-fill ph-airplane-tilt text-xl" style="color:#facc15"></i><b class="display text-2xl">BRC</b></div>
+                            <div class="grid grid-cols-3 gap-2 mt-3 text-[10px]">
+                                <div><p class="opacity-60">Terminal</p><b>A</b></div><div><p class="opacity-60">Puerta</p><b style="color:#facc15">12 · cambió</b></div><div><p class="opacity-60">Estado</p><b style="color:#4ade80">A horario</b></div>
+                            </div>
+                        </div>
+                        <div class="mt-4 space-y-2" data-stagger>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center gap-3" data-rv="up"><i class="ph-fill ph-bed tx-a"></i><span class="text-xs tx">Check-in cabaña · 15:00</span></div>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center gap-3" data-rv="up"><i class="ph-fill ph-mountains tx-a"></i><span class="text-xs tx">Cerro Catedral · 8 votos</span></div>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center justify-between" data-rv="up"><span class="flex items-center gap-3"><i class="ph-fill ph-wallet tx-a"></i><span class="text-xs tx">Le debés a Martín</span></span><b class="text-xs tx">$ 18.500</b></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="hidden md:flex absolute -left-4 top-24 card card-solid rounded-2xl px-4 py-3 items-center gap-3" data-speed="0.35"><span class="icon-box !w-10 !h-10 !text-xl" style="--a1: 250 204 21;"><i class="ph-fill ph-bell-ringing"></i></span><div><p class="text-sm font-bold tx">Cambió la puerta</p><p class="text-[11px] tx-3">Ahora es la 12 · avisamos a todos</p></div></div>
+            <div class="hidden md:flex absolute -right-2 bottom-24 card card-solid rounded-2xl px-4 py-3 items-center gap-3" data-speed="0.55"><span class="icon-box !w-10 !h-10 !text-xl" style="--a1: 16 185 129;"><i class="ph-fill ph-check-circle"></i></span><div><p class="text-sm font-bold tx">Cuentas saldadas</p><p class="text-[11px] tx-3">3 transferencias en vez de 14</p></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- MARQUESINA -->
+<section class="border-y ln bg-soft py-6">
+    <div class="marquee">
+        <div class="marquee-track text-sm font-bold uppercase tracking-[.2em] tx-3">
+            <span>Vuelos en vivo</span><span class="tx-a">✦</span>
+            <span>Itinerario</span><span class="tx-a">✦</span>
+            <span>Mapa del viaje</span><span class="tx-a">✦</span>
+            <span>Ideas y votos</span><span class="tx-a">✦</span>
+            <span>Gastos compartidos</span><span class="tx-a">✦</span>
+            <span>Listas</span><span class="tx-a">✦</span>
+            <span>Documentos</span><span class="tx-a">✦</span>
+        </div>
+    </div>
+</section>
+
+<!-- FUNCIONES -->
+<section id="funciones" class="py-24 md:py-32">
+    <div class="max-w-7xl mx-auto px-5">
+        <div class="max-w-3xl mb-16">
+            <p class="eyebrow mb-4" data-rv="up">Funciones</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx" data-split>Chau, 300 mensajes. <span class="tx-3">Hola, viaje organizado.</span></h2>
+        </div>
+        <div class="grid md:grid-cols-3 gap-5 md:auto-rows-[250px]" data-stagger>
+            <div class="card lift rounded-[1.75rem] p-8 md:col-span-2 flex flex-col justify-between overflow-hidden" data-rv="up">
+                <div class="absolute -right-8 -bottom-10 text-[11rem] leading-none tx-a opacity-[.07]" data-speed="0.1" aria-hidden="true"><i class="ph-fill ph-airplane-in-flight"></i></div>
+                <span class="icon-box"><i class="ph-fill ph-airplane-in-flight"></i></span>
+                <div><h3 class="display text-2xl font-bold tx mb-2">Vuelos en vivo</h3><p class="tx-2">Horario, terminal, puerta y cinta de equipaje se actualizan solos, y el grupo recibe cada cambio.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 14 165 233;"><i class="ph-fill ph-calendar-dots"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Itinerario</h3><p class="tx-2 text-sm">Cada día con su hora local, reservas, teléfonos, links y cómo llegar.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 16 185 129;"><i class="ph-fill ph-map-trifold"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Mapa del viaje</h3><p class="tx-2 text-sm">Alojamientos, actividades, traslados y rutas de vuelo en un mismo mapa.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 md:col-span-2 flex flex-col justify-between overflow-hidden" data-rv="up">
+                <span class="icon-box" style="--a1: 250 204 21;"><i class="ph-fill ph-wallet"></i></span>
+                <div>
+                    <span class="chip chip-a mb-3" style="--a1: 202 138 4;">Lo más usado</span>
+                    <h3 class="display text-2xl font-bold tx mb-2">Gastos compartidos, sin discusiones</h3>
+                    <p class="tx-2">Partes iguales, montos o proporciones, en cualquier moneda. Al final, Rumbo calcula la menor cantidad de transferencias para quedar a mano.</p>
+                </div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 236 72 153;"><i class="ph-fill ph-lightbulb"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Ideas y votos</h3><p class="tx-2 text-sm">Proponen planes con link y precio, votan, y lo elegido pasa al itinerario.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 168 85 247;"><i class="ph-fill ph-list-checks"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Listas</h3><p class="tx-2 text-sm">Equipaje, pendientes y quién lleva qué. Más listas personales que solo ves vos.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 245 158 11;"><i class="ph-fill ph-files"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Documentos a mano</h3><p class="tx-2 text-sm">Pasajes, vouchers, seguros, la clave del Wi-Fi y los teléfonos de emergencia.</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- PASOS -->
+<section id="pasos" class="py-24 md:py-32 border-y ln bg-soft">
+    <div class="max-w-6xl mx-auto px-5">
+        <div class="text-center mb-16">
+            <p class="eyebrow mb-4" data-rv="up">Cómo funciona</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx" data-split>Tres pasos y a viajar.</h2>
+            <p class="tx-2 text-lg mt-4" data-rv="up">Nadie del grupo tiene que pagar ni instalar nada.</p>
+        </div>
+        <div class="relative" data-steps>
+            <div class="steps-line hidden md:block left-[16%] right-[16%] top-7 h-1"><i></i></div>
+            <div class="grid md:grid-cols-3 gap-10 relative">
+                <div class="text-center" data-rv="up"><div class="step-num mx-auto mb-6" data-at="0.05">01</div><h3 class="display text-xl font-bold tx mb-2">Creá el viaje</h3><p class="tx-2 text-sm max-w-xs mx-auto">Entrás con tu cuenta de Google, ponés destino y fechas, y cargás los vuelos.</p></div>
+                <div class="text-center" data-rv="up" style="--i:1"><div class="step-num mx-auto mb-6" data-at="0.45">02</div><h3 class="display text-xl font-bold tx mb-2">Compartí el link</h3><p class="tx-2 text-sm max-w-xs mx-auto">El grupo entra desde el navegador. Podés dejar a alguien en «solo ver» o sacarlo cuando quieras.</p></div>
+                <div class="text-center" data-rv="up" style="--i:2"><div class="step-num mx-auto mb-6" data-at="0.85">03</div><h3 class="display text-xl font-bold tx mb-2">Viajen tranquilos</h3><p class="tx-2 text-sm max-w-xs mx-auto">Los cambios de vuelo llegan solos y los gastos se dividen a medida que pasan.</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% include 'landing/_planes.html' with producto='Rumbo' titulo_planes='Dos planes. Uno es gratis.' subtitulo_planes='El plan es de quien organiza: si tenés Plus, nadie del grupo ve anuncios. El resto entra sin pagar, siempre.' nota_planes='Para pasarte a un plan pago usá el mismo email de tu cuenta de Google en Rumbo: así el plan se activa solo en tu cuenta.' %}
+
+<!-- FAQ -->
+<section id="faq" class="py-24 border-t ln">
+    <div class="max-w-3xl mx-auto px-5">
+        <h2 class="display text-4xl md:text-5xl font-bold tx text-center mb-12" data-split>Preguntas frecuentes</h2>
+        <div class="space-y-4" data-stagger>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Todos tienen que instalar algo?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">No. El link de invitación abre Rumbo en el navegador. Si quieren, la agregan a la pantalla de inicio y queda como una app más.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Funciona sin señal?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Sí para consultar: la app guarda lo último que viste, así que el itinerario, los vuelos y los códigos de reserva se abren aunque estés en modo avión. Para cargar algo nuevo necesitás conexión.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Quién puede ver nuestro viaje?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Solo las personas que entran con tu link. Podés pausar el link, generar uno nuevo, dejar a alguien en «solo ver» o sacarlo del viaje.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Cómo pago el plan Plus y cómo lo cancelo?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Con débito automático de Mercado Pago, por mes o por año. Lo cancelás cuando quieras: tu cuenta vuelve al plan Gratis y no perdés ningún viaje.</p></div></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="relative py-28 md:py-40 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam opacity-70"></div></div>
+    <div class="relative max-w-4xl mx-auto px-5 text-center">
+        <h2 class="display text-5xl md:text-7xl font-bold tx mb-6" data-split>El próximo viaje, <span class="grad-text">sin caos.</span></h2>
+        <p class="text-xl tx-2 mb-10" data-rv="up">Creá el viaje en un minuto y mandale el link al grupo.</p>
+        <a href="{{ rumbo_url }}/app/login" class="btn btn-primary !px-12 !py-5 !text-lg" data-magnetic data-rv="zoom">Crear mi viaje gratis <i class="ph-bold ph-arrow-right arrow"></i></a>
+        <p class="text-sm tx-3 mt-6" data-rv="up">También en <a class="tx-a font-semibold hover:underline" href="{{ rumbo_url }}">{{ rumbo_url|cut:"https://" }}</a></p>
+    </div>
+</section>
+{% endblock %}
+
+{% block footer_brand %}<span class="w-8 h-8 rounded-lg accent-fill grid place-items-center"><i class="ph-fill ph-airplane-tilt"></i></span><span class="display text-lg font-bold tx">Rumbo</span>{% endblock %}
+{% block footer_text %}Vuelos en vivo, itinerario, mapa, gastos y listas para viajar en grupo. Un producto de CoreX.{% endblock %}
+{% block copyright %}Rumbo de CoreX{% endblock %}
+{% block footer_cols %}
+<div>
+    <p class="font-bold tx mb-4">Producto</p>
+    <div class="flex flex-col gap-3 tx-2">
+        <a href="#funciones" class="nav-link w-fit">Funciones</a>
+        <a href="#planes" class="nav-link w-fit">Planes</a>
+        <a href="{{ rumbo_url }}/app/" class="nav-link w-fit">Abrir Rumbo</a>
+    </div>
+</div>
+{% endblock %}

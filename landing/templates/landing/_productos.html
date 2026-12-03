@@ -1,0 +1,33 @@
+{# Los sistemas de CoreX. modo: "menu" (desplegable del navegador), "movil" o "pie". #}
+{% if modo == 'menu' %}
+<div class="prod-menu">
+    <button type="button" class="nav-link inline-flex items-center gap-1" aria-haspopup="true">Productos <i class="ph-bold ph-caret-down text-xs"></i></button>
+    <div class="prod-panel">
+        <div class="nav-bar rounded-2xl p-2 grid grid-cols-1 gap-1 w-[22rem]">
+            <a href="{% url 'facturar' %}" class="prod-item" style="--a1: 6 182 212;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-receipt"></i></span><span><b class="tx">FacturAR</b><small>Facturación electrónica ARCA</small></span></a>
+            <a href="{% url 'gestionar' %}" class="prod-item" style="--a1: 99 102 241;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-storefront"></i></span><span><b class="tx">GestionAR</b><small>Caja, stock y tienda web para comercios</small></span></a>
+            <a href="{% url 'nexoretail' %}" class="prod-item" style="--a1: 245 158 11;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-wall"></i></span><span><b class="tx">Nexo Retail</b><small>El sistema para corralones</small></span></a>
+            <a href="{% url 'entrenar' %}" class="prod-item" style="--a1: 255 90 31;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-barbell"></i></span><span><b class="tx">EntrenAR</b><small>Gimnasios, entrenadores y su app</small></span></a>
+            <a href="{% url 'rumbo' %}" class="prod-item" style="--a1: 37 99 235;"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-airplane-tilt"></i></span><span><b class="tx">Rumbo</b><small>Viajes en grupo, organizados</small></span></a>
+            <a href="{% url 'landing-home' %}#a-medida" class="prod-item"><span class="icon-box !w-10 !h-10 !text-xl" style="--a1: 139 92 246;"><i class="ph-fill ph-cpu"></i></span><span><b class="tx">A medida</b><small>Desarrollamos tu sistema</small></span></a>
+        </div>
+    </div>
+</div>
+{% elif modo == 'movil' %}
+<p class="eyebrow !text-[10px]">Productos</p>
+<div class="grid grid-cols-2 gap-2 text-sm">
+    <a href="{% url 'facturar' %}" class="nav-link">FacturAR</a>
+    <a href="{% url 'gestionar' %}" class="nav-link">GestionAR</a>
+    <a href="{% url 'nexoretail' %}" class="nav-link">Nexo Retail</a>
+    <a href="{% url 'entrenar' %}" class="nav-link">EntrenAR</a>
+    <a href="{% url 'rumbo' %}" class="nav-link">Rumbo</a>
+    <a href="{% url 'landing-home' %}" class="nav-link">CoreX</a>
+</div>
+{% else %}
+<a href="{% url 'landing-home' %}" class="nav-link w-fit">CoreX</a>
+<a href="{% url 'facturar' %}" class="nav-link w-fit">FacturAR</a>
+<a href="{% url 'gestionar' %}" class="nav-link w-fit">GestionAR</a>
+<a href="{% url 'nexoretail' %}" class="nav-link w-fit">Nexo Retail</a>
+<a href="{% url 'entrenar' %}" class="nav-link w-fit">EntrenAR</a>
+<a href="{% url 'rumbo' %}" class="nav-link w-fit">Rumbo</a>
+{% endif %}

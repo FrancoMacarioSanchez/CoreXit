@@ -197,16 +197,23 @@
         const mover = btn => { pill.style.left = btn.offsetLeft + 'px'; pill.style.width = btn.offsetWidth + 'px'; };
         const elegir = modo => {
             billing.querySelectorAll('button').forEach(b => { const on = b.dataset.billing === modo; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) mover(b); });
-            document.querySelectorAll('.btn-registro-plan').forEach(a => { a.href = `/registro/${a.dataset.planId}/${modo}/`; });
+            /* Un plan sin precio anual sigue mostrando (y cobrando) el mensual */
+            document.querySelectorAll('.btn-registro-plan').forEach(a => {
+                const m = modo === 'anual' && a.hasAttribute('data-anual-ok') ? 'anual' : 'mensual';
+                a.href = `/registro/${a.dataset.planId}/${m}/`;
+            });
             document.querySelectorAll('.price').forEach(p => {
                 p.style.opacity = '0'; p.style.transform = 'translateY(8px)';
                 setTimeout(() => {
-                    const v = Number(p.dataset[modo]);
+                    const v = Number(p.dataset[modo]) || Number(p.dataset.mensual);
                     p.textContent = v ? '$' + v.toLocaleString('es-AR') : 'Consultar';
                     p.style.opacity = '1'; p.style.transform = 'none';
                 }, 180);
             });
-            document.querySelectorAll('.label-periodo').forEach(l => { l.textContent = modo === 'mensual' ? 'por mes' : 'por año'; });
+            document.querySelectorAll('.label-periodo').forEach(l => {
+                l.textContent = modo === 'anual' && !l.hasAttribute('data-solo-mensual') ? 'por año' : (modo === 'anual' ? 'por mes · solo pago mensual' : 'por mes');
+            });
+            document.querySelectorAll('.ahorro').forEach(a => a.classList.toggle('hidden', modo !== 'anual'));
         };
         billing.querySelectorAll('button').forEach(b => b.addEventListener('click', () => elegir(b.dataset.billing)));
         requestAnimationFrame(() => elegir('mensual'));

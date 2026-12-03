@@ -16,7 +16,7 @@
   <form method="get" class="flex gap-2"><input type="hidden" name="estado" value="{{ estado }}">
     <input class="input" name="q" value="{{ q }}" placeholder="EAN, producto o comercio"><button class="btn btn-ghost btn-sm">Buscar</button></form>
 </div>
-<p class="text-sm text-slate-500 mb-5">Los comercios suben EAN + nombre + foto. Mientras está pendiente, solo la usa el comercio que la subió; al aprobarla, todas las tiendas la usan para los productos con ese código de barras que no tienen foto propia. Si ya había una aprobada para el mismo EAN, la nueva la reemplaza.</p>
+<p class="text-sm text-slate-500 mb-5">Cada vez que un comercio carga la foto de un producto con código de barras, llega acá como solicitud (EAN, nombre y foto). Mientras está pendiente, solo la usa ese comercio; al aprobarla, todas las tiendas la usan para los productos con ese código de barras que no tienen foto propia. Si ya había una aprobada para el mismo EAN, la nueva la reemplaza.</p>
 
 {% for e in errores %}<div class="card card-pad mb-4 text-sm text-red-600">{{ e }}</div>{% endfor %}
 {% if sin_servicios %}<div class="card card-pad text-sm">No hay ningún servicio con banco de fotos y API configurada (GestionAR). Revisá su api_url y api_token en Servicios.</div>{% endif %}

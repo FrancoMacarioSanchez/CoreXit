@@ -7,6 +7,13 @@
     <meta name="description" content="{% block description %}{% endblock %}">
     <meta property="og:title" content="{% block og_title %}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}{% endblock %}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'landing/logo.png' %}">
+    <meta property="og:locale" content="es_AR">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+    <link rel="icon" href="{% static 'landing/logo.png' %}">
     <meta name="theme-color" content="#050507">
     <script>
         /* Tema antes de pintar: lo elegido por la persona o, si no eligió, el del sistema */
@@ -52,7 +59,8 @@
                 <a href="{% block brand_url %}{% url 'landing-home' %}{% endblock %}" class="flex items-center gap-2.5 shrink-0">
                     {% block brand %}{% endblock %}
                 </a>
-                <div class="hidden md:flex items-center gap-8 text-sm font-medium">
+                <div class="hidden md:flex items-center gap-7 text-sm font-medium">
+                    {% include 'landing/_productos.html' with modo='menu' %}
                     {% block nav_links %}{% endblock %}
                 </div>
                 <div class="flex items-center gap-2 sm:gap-3">
@@ -71,6 +79,7 @@
                 <div>
                     <div class="nav-bar rounded-2xl mt-2 p-4 flex flex-col gap-4 text-sm font-semibold">
                         {% block nav_links_mobile %}{% endblock %}
+                        <div class="border-t ln pt-4 space-y-3">{% include 'landing/_productos.html' with modo='movil' %}</div>
                         <a href="{% url 'login' %}" class="nav-link">Ingresar</a>
                     </div>
                 </div>
@@ -94,10 +103,7 @@
                     <div>
                         <p class="font-bold tx mb-4">Ecosistema CoreX</p>
                         <div class="flex flex-col gap-3 tx-2">
-                            <a href="{% url 'landing-home' %}" class="nav-link w-fit">CoreX</a>
-                            <a href="{% url 'facturar' %}" class="nav-link w-fit">FacturAR</a>
-                            <a href="{% url 'gestionar' %}" class="nav-link w-fit">GestionAR</a>
-                            <a href="{% url 'nexoretail' %}" class="nav-link w-fit">Nexo Retail</a>
+                            {% include 'landing/_productos.html' with modo='pie' %}
                         </div>
                     </div>
                 </div>

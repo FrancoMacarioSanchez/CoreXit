@@ -316,3 +316,21 @@ html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
     [data-rv], .split .w > span { opacity: 1 !important; transform: none !important; filter: none !important; }
     .fx-cursor, .fx-beam { display: none; }
 }
+
+/* ---------- menú «Productos» ---------- */
+.prod-menu { position: relative; }
+.prod-menu > button::after { display: none; }
+.prod-panel { position: absolute; left: 50%; top: 100%; padding-top: 1rem; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.16, 1, .3, 1); z-index: 60; }
+.prod-menu:hover .prod-panel, .prod-menu:focus-within .prod-panel { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.prod-panel .nav-bar { box-shadow: var(--shadow); }
+.prod-item { display: flex; align-items: center; gap: .85rem; padding: .6rem .7rem; border-radius: .9rem; transition: background .2s; }
+.prod-item:hover { background: rgb(var(--a1) / .1); }
+.prod-item small { display: block; font-size: .75rem; color: var(--fg-3); font-weight: 500; }
+.prod-item b { font-weight: 700; font-size: .9rem; }
+.prod-item:hover .icon-box { transform: rotate(-8deg) scale(1.08); }
+/* ---------- teléfono de ejemplo (EntrenAR / Rumbo) ---------- */
+.phone { width: 270px; border-radius: 2.6rem; padding: .7rem; background: var(--card-2); border: 1px solid var(--line); box-shadow: var(--shadow), 0 40px 80px -40px rgb(var(--a1) / .6); }
+.phone-screen { border-radius: 2rem; overflow: hidden; background: var(--bg); border: 1px solid var(--line); min-height: 500px; }
+.phone-notch { width: 90px; height: 22px; border-radius: 0 0 14px 14px; background: var(--card-2); margin: 0 auto; }
+.ring { --p: 60; width: 92px; height: 92px; border-radius: 50%; background: conic-gradient(rgb(var(--a1)) calc(var(--p) * 1%), var(--soft) 0); display: grid; place-items: center; }
+.ring > span { width: 74px; height: 74px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; }

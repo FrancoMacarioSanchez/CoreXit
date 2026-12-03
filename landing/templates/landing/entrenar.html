@@ -1,0 +1,233 @@
+{% extends 'landing/_base.html' %}
+{% block title %}EntrenAR — El sistema para gimnasios, con app para tus alumnos{% endblock %}
+{% block description %}EntrenAR junta socios, cuotas, control de acceso con QR, rutinas y una app para alumnos y entrenadores. Cobrá con Mercado Pago, facturá con ARCA y retené a tus socios. Un producto de CoreX.{% endblock %}
+{% block og_title %}EntrenAR — Tu gimnasio, en piloto automático{% endblock %}
+{% block og_description %}Socios, cuotas, acceso con QR, rutinas y app para alumnos y entrenadores.{% endblock %}
+{% block accent %}--a1: 255 90 31; --a2: 251 146 60; --a3: 132 204 22; --on-accent: 255 255 255;{% endblock %}
+{% block ads %}{% endblock %}
+
+{% block brand_url %}{% url 'entrenar' %}{% endblock %}
+{% block brand %}
+<span class="w-9 h-9 rounded-xl accent-fill grid place-items-center text-lg"><i class="ph-fill ph-barbell"></i></span>
+<span class="display text-xl font-bold tx">Entren<span class="grad-text">AR</span></span>
+{% endblock %}
+{% block nav_links %}
+<a href="#funciones" class="nav-link">Funciones</a>
+<a href="#app" class="nav-link">La app</a>
+<a href="#pasos" class="nav-link">Cómo funciona</a>
+<a href="#planes" class="nav-link">Planes</a>
+{% endblock %}
+{% block nav_links_mobile %}
+<a href="#funciones" class="nav-link">Funciones</a>
+<a href="#app" class="nav-link">La app</a>
+<a href="#pasos" class="nav-link">Cómo funciona</a>
+<a href="#planes" class="nav-link">Planes</a>
+{% endblock %}
+{% block nav_cta %}<span class="hidden sm:inline-flex"><a href="#planes" class="btn btn-primary !py-2.5 !px-5 !text-sm" data-magnetic>Probar</a></span>{% endblock %}
+
+{% block content %}
+<!-- HERO -->
+<section class="relative min-h-[100svh] flex items-center pt-32 pb-16 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam"></div></div>
+    <div class="relative max-w-7xl mx-auto px-5 grid lg:grid-cols-[1.15fr_1fr] gap-14 items-center w-full">
+        <div class="text-center lg:text-left">
+            <span class="chip chip-a mb-8" data-rv="down"><span class="dot-live"></span> Para gimnasios, boxes y entrenadores</span>
+            <h1 class="display text-[2.8rem] leading-[1.02] sm:text-7xl lg:text-[5.4rem] font-bold tx" data-split>
+                Tu gimnasio, <span class="grad-text">en piloto automático.</span>
+            </h1>
+            <p class="mt-7 text-lg md:text-xl tx-2 max-w-xl mx-auto lg:mx-0" data-rv="up" style="--i:4">
+                Socios, cuotas, ingreso con QR y rutinas en un solo sistema. Tus alumnos entrenan con su app, vos cobrás con Mercado Pago y ves quién está por irse antes de que se vaya.
+            </p>
+            <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center lg:justify-start" data-rv="up" style="--i:6">
+                <a href="#planes" class="btn btn-primary" data-magnetic>Ver planes <i class="ph-bold ph-arrow-right arrow"></i></a>
+                <a href="#app" class="btn btn-ghost" data-magnetic>Conocer la app <i class="ph-bold ph-device-mobile"></i></a>
+            </div>
+            <div class="mt-8 flex flex-wrap justify-center lg:justify-start gap-x-6 gap-y-2 text-xs tx-3" data-rv="up" style="--i:7">
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> Sin instalar nada</span>
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> App para alumnos incluida</span>
+                <span class="flex items-center gap-1.5"><i class="ph-bold ph-check-circle tx-a"></i> Cancelá cuando quieras</span>
+            </div>
+        </div>
+
+        <!-- Teléfono: entrenamiento del día -->
+        <div class="relative flex justify-center" aria-hidden="true">
+            <div class="absolute inset-10 rounded-full blur-3xl opacity-60" style="background: radial-gradient(circle, rgb(var(--a1) / .45), transparent 70%)"></div>
+            <div class="phone relative" data-tilt="6" data-rv="flip">
+                <div class="phone-screen">
+                    <div class="phone-notch"></div>
+                    <div class="p-5">
+                        <p class="text-[11px] tx-3">Martes · Semana 3</p>
+                        <p class="display text-xl font-bold tx">Piernas y glúteos</p>
+                        <div class="flex items-center gap-4 mt-4">
+                            <div class="ring" style="--p: 62"><span><b class="display text-lg tx">5/8</b></span></div>
+                            <div class="text-xs tx-2 space-y-1">
+                                <p><b class="tx">42 min</b> entrenando</p>
+                                <p><b class="tx">6.240 kg</b> de volumen</p>
+                                <p class="tx-a font-semibold">Descanso 1:30</p>
+                            </div>
+                        </div>
+                        <div class="mt-5 h-2 rounded-full bg-soft overflow-hidden"><div class="h-full rounded-full accent-fill" style="width:62%" data-rv="left"></div></div>
+                        <div class="mt-4 space-y-2" data-stagger>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center justify-between" data-rv="up"><span class="text-xs tx line-through opacity-60">Sentadilla · 4×8</span><i class="ph-fill ph-check-circle tx-a"></i></div>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center justify-between" data-rv="up"><span class="text-xs tx line-through opacity-60">Hip thrust · 4×10</span><i class="ph-fill ph-check-circle tx-a"></i></div>
+                            <div class="rounded-xl px-3 py-2.5 border chip-a" data-rv="up">
+                                <div class="flex items-center justify-between"><span class="text-xs font-bold">Prensa · Dropset</span><span class="text-[10px]">RIR 1</span></div>
+                                <div class="grid grid-cols-3 gap-1.5 mt-2 text-[10px] text-center">
+                                    <span class="mock rounded-md py-1 tx">120 kg · 10</span><span class="mock rounded-md py-1 tx">90 kg · 8</span><span class="mock rounded-md py-1 tx-3">60 kg · –</span>
+                                </div>
+                            </div>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center justify-between" data-rv="up"><span class="text-xs tx-2">Estocadas · Tempo 3-1-1</span><i class="ph-bold ph-caret-down tx-3"></i></div>
+                            <div class="mock-soft rounded-xl px-3 py-2.5 flex items-center justify-between" data-rv="up"><span class="text-xs tx-2">Gemelos · Rest-pause</span><i class="ph-bold ph-caret-down tx-3"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="hidden md:flex absolute -left-4 top-24 card card-solid rounded-2xl px-4 py-3 items-center gap-3" data-speed="0.35"><span class="icon-box !w-10 !h-10 !text-xl" style="--a1: 16 185 129;"><i class="ph-fill ph-check-circle"></i></span><div><p class="text-sm font-bold tx">Cuota cobrada</p><p class="text-[11px] tx-3">Mercado Pago · $ 32.000</p></div></div>
+            <div class="hidden md:flex absolute -right-2 bottom-24 card card-solid rounded-2xl px-4 py-3 items-center gap-3" data-speed="0.55"><span class="icon-box !w-10 !h-10 !text-xl"><i class="ph-fill ph-qr-code"></i></span><div><p class="text-sm font-bold tx">Ingreso con QR</p><p class="text-[11px] tx-3">Lucía G. · 18:42</p></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- MARQUESINA -->
+<section class="border-y ln bg-soft py-6">
+    <div class="marquee">
+        <div class="marquee-track text-sm font-bold uppercase tracking-[.2em] tx-3">
+            <span>Socios y planes</span><span class="tx-a">✦</span>
+            <span>Cuotas con Mercado Pago</span><span class="tx-a">✦</span>
+            <span>Ingreso con QR</span><span class="tx-a">✦</span>
+            <span>Rutinas y técnicas avanzadas</span><span class="tx-a">✦</span>
+            <span>Clases y reservas</span><span class="tx-a">✦</span>
+            <span>Nutrición</span><span class="tx-a">✦</span>
+            <span>CRM y retención</span><span class="tx-a">✦</span>
+            <span>Facturación ARCA</span><span class="tx-a">✦</span>
+        </div>
+    </div>
+</section>
+
+<!-- FUNCIONES -->
+<section id="funciones" class="py-24 md:py-32">
+    <div class="max-w-7xl mx-auto px-5">
+        <div class="max-w-3xl mb-16">
+            <p class="eyebrow mb-4" data-rv="up">Funciones</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx" data-split>Menos planillas. <span class="tx-3">Más socios que se quedan.</span></h2>
+        </div>
+        <div class="grid md:grid-cols-3 gap-5 md:auto-rows-[250px]" data-stagger>
+            <div class="card lift rounded-[1.75rem] p-8 md:col-span-2 flex flex-col justify-between overflow-hidden" data-rv="up">
+                <div class="absolute -right-8 -bottom-10 text-[11rem] leading-none tx-a opacity-[.07]" data-speed="0.1" aria-hidden="true"><i class="ph-fill ph-wallet"></i></div>
+                <span class="icon-box"><i class="ph-fill ph-wallet"></i></span>
+                <div><h3 class="display text-2xl font-bold tx mb-2">Cuotas que se cobran solas</h3><p class="tx-2">Membresías por mes, por clase o por paquete. Cobro con Mercado Pago, avisos de vencimiento y la caja del día, sin perseguir a nadie.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 132 204 22;"><i class="ph-fill ph-qr-code"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Ingreso con QR</h3><p class="tx-2 text-sm">Cada socio entra con su código. Si debe la cuota, la recepción lo ve al instante.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 59 130 246;"><i class="ph-fill ph-calendar-check"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Clases y reservas</h3><p class="tx-2 text-sm">Horarios, cupos y lista de espera. Los alumnos reservan desde la app.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 md:col-span-2 flex flex-col justify-between overflow-hidden" data-rv="up">
+                <span class="icon-box" style="--a1: 236 72 153;"><i class="ph-fill ph-chart-line-up"></i></span>
+                <div>
+                    <span class="chip chip-a mb-3" style="--a1: 236 72 153;">Retención</span>
+                    <h3 class="display text-2xl font-bold tx mb-2">Sabé quién se está por ir</h3>
+                    <p class="tx-2">CRM de interesados, alertas de socios que dejaron de venir y campañas para recuperarlos. Los números del mes en un tablero claro.</p>
+                </div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 14 165 233;"><i class="ph-fill ph-drop"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Nutrición y agua</h3><p class="tx-2 text-sm">Registro de comidas y seguimiento del agua de cada día, dentro de la misma app.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 16 185 129;"><i class="ph-fill ph-seal-check"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Facturación ARCA</h3><p class="tx-2 text-sm">Cada cobro puede emitir su factura electrónica con CAE, sin cargar nada dos veces.</p></div>
+            </div>
+            <div class="card lift rounded-[1.75rem] p-8 flex flex-col justify-between" data-rv="up">
+                <span class="icon-box" style="--a1: 168 85 247;"><i class="ph-fill ph-users-three"></i></span>
+                <div><h3 class="display text-xl font-bold tx mb-2">Equipo y permisos</h3><p class="tx-2 text-sm">Recepción, profes y dueños: cada uno ve y hace solo lo que le corresponde.</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- LA APP -->
+<section id="app" class="relative py-24 md:py-32 border-y ln bg-soft overflow-hidden">
+    <div class="max-w-7xl mx-auto px-5 grid lg:grid-cols-2 gap-16 items-center">
+        <div>
+            <p class="eyebrow mb-4" data-rv="up">La app de tus alumnos</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx mb-6" data-split>Entrenan mejor. <span class="grad-text">Vuelven más.</span></h2>
+            <p class="tx-2 text-lg mb-8" data-rv="up">Cada alumno tiene su app (se instala desde el navegador, sin tiendas) con la rutina que le armó su profe, su progreso y sus cuotas. Y el profe sigue a cada uno desde la suya.</p>
+            <div class="space-y-4" data-stagger>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-list-checks"></i></span><div><p class="font-bold tx">Rutinas paso a paso</p><p class="text-sm tx-2">Ejercicios con video, series para marcar, barra de progreso y descansos con temporizador.</p></div></div>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-lightning"></i></span><div><p class="font-bold tx">Técnicas para profesionales</p><p class="text-sm tx-2">Dropset, tempo, rest-pause, myo-reps, cluster, AMRAP, RIR y RPE.</p></div></div>
+                <div class="flex items-start gap-4" data-rv="left"><span class="icon-box !w-11 !h-11 !text-xl shrink-0"><i class="ph-fill ph-trend-up"></i></span><div><p class="font-bold tx">Progreso a la vista</p><p class="text-sm tx-2">Historial de cada sesión, volumen levantado, medidas corporales y agua del día.</p></div></div>
+            </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4" aria-hidden="true" data-stagger>
+            <div class="card card-solid rounded-3xl p-6" data-rv="up" data-tilt="6"><p class="text-xs tx-3">Esta semana</p><p class="display text-4xl font-bold tx mt-1" data-count="4">0</p><p class="text-xs tx-2">entrenamientos</p><div class="flex items-end gap-1.5 h-16 mt-4"><div class="mock-bar flex-1 rounded" style="height:40%"></div><div class="mock-bar flex-1 rounded" style="height:70%"></div><div class="mock-bar flex-1 rounded" style="height:30%"></div><div class="mock-bar hi flex-1 rounded" style="height:95%"></div><div class="mock-bar flex-1 rounded" style="height:55%"></div></div></div>
+            <div class="card card-solid rounded-3xl p-6 mt-10" data-rv="up" data-tilt="6" style="--a1: 14 165 233;"><p class="text-xs tx-3">Agua de hoy</p><p class="display text-4xl font-bold tx mt-1">1,8 L</p><p class="text-xs tx-2">de 2,5 L</p><div class="h-2 rounded-full bg-soft overflow-hidden mt-5"><div class="h-full rounded-full" style="width:72%; background: rgb(14 165 233)"></div></div></div>
+            <div class="card card-solid rounded-3xl p-6" data-rv="up" data-tilt="6" style="--a1: 132 204 22;"><p class="text-xs tx-3">Récord nuevo</p><p class="display text-3xl font-bold tx mt-1">140 kg</p><p class="text-xs tx-2">Peso muerto · +10 kg</p><i class="ph-fill ph-trophy text-3xl tx-a mt-3 block"></i></div>
+            <div class="card card-solid rounded-3xl p-6 mt-10" data-rv="up" data-tilt="6"><p class="text-xs tx-3">Tu cuota</p><p class="display text-2xl font-bold tx mt-1">Al día</p><p class="text-xs tx-2">Vence el 10/01</p><span class="chip chip-a mt-4 !text-[11px]"><i class="ph-bold ph-qr-code"></i> Mi QR de ingreso</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- PASOS -->
+<section id="pasos" class="py-24 md:py-32">
+    <div class="max-w-6xl mx-auto px-5">
+        <div class="text-center mb-16">
+            <p class="eyebrow mb-4" data-rv="up">Cómo funciona</p>
+            <h2 class="display text-4xl md:text-6xl font-bold tx" data-split>Mañana ya están entrenando.</h2>
+            <p class="tx-2 text-lg mt-4" data-rv="up">Contratás online y tu gimnasio queda listo con su propia dirección.</p>
+        </div>
+        <div class="relative" data-steps>
+            <div class="steps-line hidden md:block left-[16%] right-[16%] top-7 h-1"><i></i></div>
+            <div class="grid md:grid-cols-3 gap-10 relative">
+                <div class="text-center" data-rv="up"><div class="step-num mx-auto mb-6" data-at="0.05">01</div><h3 class="display text-xl font-bold tx mb-2">Elegí tu plan</h3><p class="tx-2 text-sm max-w-xs mx-auto">Creás tu cuenta y pagás con débito automático de Mercado Pago, mensual o anual.</p></div>
+                <div class="text-center" data-rv="up" style="--i:1"><div class="step-num mx-auto mb-6" data-at="0.45">02</div><h3 class="display text-xl font-bold tx mb-2">Tu gimnasio queda listo</h3><p class="tx-2 text-sm max-w-xs mx-auto">Al acreditarse el pago creamos tu gimnasio y te llega el acceso de administrador por email.</p></div>
+                <div class="text-center" data-rv="up" style="--i:2"><div class="step-num mx-auto mb-6" data-at="0.85">03</div><h3 class="display text-xl font-bold tx mb-2">Cargá planes y socios</h3><p class="tx-2 text-sm max-w-xs mx-auto">Definí tus membresías, sumá a tu equipo y dale a cada socio su app con su DNI.</p></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% include 'landing/_planes.html' with producto='EntrenAR' titulo_planes='Planes simples. Para cada gimnasio.' subtitulo_planes='Todos incluyen la app para alumnos y entrenadores, el control de acceso con QR y las actualizaciones.' %}
+
+<!-- FAQ -->
+<section id="faq" class="py-24 border-t ln">
+    <div class="max-w-3xl mx-auto px-5">
+        <h2 class="display text-4xl md:text-5xl font-bold tx text-center mb-12" data-split>Preguntas frecuentes</h2>
+        <div class="space-y-4" data-stagger>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Mis alumnos tienen que bajar una app de la tienda?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">No. La app se abre desde el navegador del celular y, si quieren, la agregan a la pantalla de inicio. Funciona en Android y en iPhone.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Cómo cobro las cuotas?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Conectás tu cuenta de Mercado Pago y los socios pagan desde la app o con el link que les mandás. También podés registrar pagos en efectivo o por transferencia en la recepción.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Qué necesita cada socio para entrar a su app?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Lo das de alta con su DNI, email y fecha de nacimiento, y entra a su app con su DNI. Si se olvida la contraseña, la recupera por email.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Cómo pago EntrenAR?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Con débito automático de Mercado Pago (tarjeta o dinero en cuenta), por mes o por año. Te llega la factura electrónica cada período y lo cancelás cuando quieras, sin permanencia.</p></div></div></div>
+            <div class="faq card rounded-2xl" data-rv="up"><button type="button" aria-expanded="false" class="w-full flex items-center justify-between gap-4 p-6 text-left font-semibold tx">¿Y si dejo de usarlo?<i class="ph-bold ph-plus faq-i text-xl tx-3"></i></button><div class="faq-a"><div><p class="px-6 pb-6 tx-2 text-sm">Podés exportar todos tus datos (socios, pagos, asistencias) cuando quieras. Son tuyos.</p></div></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="relative py-28 md:py-40 overflow-hidden">
+    <div class="fx-beam-wrap" aria-hidden="true"><div class="fx-beam opacity-70"></div></div>
+    <div class="relative max-w-4xl mx-auto px-5 text-center">
+        <h2 class="display text-5xl md:text-7xl font-bold tx mb-6" data-split>Tu gimnasio, <span class="grad-text">en orden desde hoy.</span></h2>
+        <p class="text-xl tx-2 mb-10" data-rv="up">Cobrá, controlá el ingreso y dale a cada socio una app que lo hace volver.</p>
+        <a href="#planes" class="btn btn-primary !px-12 !py-5 !text-lg" data-magnetic data-rv="zoom">Elegir mi plan <i class="ph-bold ph-arrow-right arrow"></i></a>
+    </div>
+</section>
+{% endblock %}
+
+{% block footer_brand %}<span class="w-8 h-8 rounded-lg accent-fill grid place-items-center"><i class="ph-fill ph-barbell"></i></span><span class="display text-lg font-bold tx">EntrenAR</span>{% endblock %}
+{% block footer_text %}Socios, cuotas, acceso con QR, rutinas y app para alumnos y entrenadores. Un producto de CoreX.{% endblock %}
+{% block copyright %}EntrenAR de CoreX{% endblock %}
+{% block footer_cols %}
+<div>
+    <p class="font-bold tx mb-4">Producto</p>
+    <div class="flex flex-col gap-3 tx-2">
+        <a href="#funciones" class="nav-link w-fit">Funciones</a>
+        <a href="#app" class="nav-link w-fit">La app</a>
+        <a href="#planes" class="nav-link w-fit">Planes</a>
+        <a href="#faq" class="nav-link w-fit">Preguntas</a>
+    </div>
+</div>
+{% endblock %}
