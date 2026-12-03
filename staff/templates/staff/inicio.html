@@ -4,6 +4,7 @@
 {% block header_title %}Panel ejecutivo{% endblock %}
 
 {% block content %}
+{% include "novedades/_destacadas.html" %}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
     {% with v=kpis.mrr|pesos a=kpis.arr|pesos %}{% include "partials/kpi.html" with titulo="MRR" valor=v color="!text-emerald-500" pie="ARR "|add:a %}{% endwith %}
     {% with p=kpis.clientes_activos|stringformat:"s"|add:" con servicio activo" %}{% include "partials/kpi.html" with titulo="Clientes" valor=kpis.clientes pie=p %}{% endwith %}

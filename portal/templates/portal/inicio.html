@@ -5,6 +5,7 @@
 {% block header_actions %}<a href="{% url 'portal:soporte' %}" class="btn btn-ghost btn-sm hidden sm:inline-flex">Necesito ayuda</a>{% endblock %}
 
 {% block content %}
+{% include "novedades/_destacadas.html" %}
 {% for a in aumentos %}
     <div class="card p-4 border-sky-500/40 bg-sky-500/5">
         <p class="text-sm"><strong>{{ a.plan.servicio.nombre }} · {{ a.plan.nombre }}</strong>: desde el {{ a.vigencia|date:"d/m/Y" }} el abono pasa a

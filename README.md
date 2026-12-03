@@ -73,6 +73,13 @@ Contrato completo: [`docs/API_SAAS.md`](docs/API_SAAS.md). Kit para cada SaaS: [
 - Todo lo programado lo dispara un único cron cada 5 minutos: `python manage.py publicar_instagram`
   (publica en todas las cuentas y manda los avisos del plan).
 
+## Novedades (Staff → Equipo → Novedades / Portal → Novedades)
+- Los administradores (superusuarios o grupo **Administradores**) publican novedades para el equipo, para los
+  clientes o para ambos. A los clientes se les puede llegar a todos, a los de un sistema (los que lo tienen
+  contratado) o a clientes puntuales.
+- Se pueden programar, fijar arriba, poner fecha de fin y avisar con una notificación. Se ve quién la leyó.
+- Las programadas se avisan con el mismo cron cada 5 minutos (`publicar_instagram`), o con `avisar_novedades`.
+
 ## SaaS conectados
 
 | SaaS | Multi-tenant | Cómo se conecta | Configurar en el Hub |

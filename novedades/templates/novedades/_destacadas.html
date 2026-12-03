@@ -1,0 +1,18 @@
+{% comment %}Novedades sin leer (máx. 3) para el inicio del portal y de Staff OS.{% endcomment %}
+{% if novedades_destacadas %}
+<section class="card card-pad space-y-3">
+    <div class="flex items-center justify-between gap-3">
+        <h3 class="card-title flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>Novedades</h3>
+        <a class="text-xs link" href="{% url 'novedades:feed' %}">Ver todas{% if novedades_sin_leer > 3 %} ({{ novedades_sin_leer }}){% endif %}</a>
+    </div>
+    <div class="grid gap-2 {% if novedades_destacadas|length > 1 %}md:grid-cols-{{ novedades_destacadas|length }}{% endif %}">
+    {% for n in novedades_destacadas %}
+        <a href="{% url 'novedades:detalle' n.pk %}" class="block rounded-xl border p-3 hover:border-indigo-400 transition-colors {% if n.tipo == 'importante' %}border-red-400/50 bg-red-500/5{% else %}border-slate-200 dark:border-slate-800{% endif %}">
+            <div class="flex flex-wrap gap-1.5 text-[11px]">{% include "novedades/_tipo.html" %}</div>
+            <p class="font-semibold mt-2 leading-snug">{{ n.titulo }}</p>
+            <p class="text-xs muted mt-1 line-clamp-2">{{ n.cuerpo|striptags|truncatechars:140 }}</p>
+        </a>
+    {% endfor %}
+    </div>
+</section>
+{% endif %}

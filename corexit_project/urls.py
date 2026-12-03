@@ -31,6 +31,7 @@ urlpatterns = [
     path('dev/', include('devpanel.urls')),      # desarrolladores
     path('instagram/', include('igportal.urls')),  # portal de Instagram (staff)
     path('marketing/contenidos/', include('contenidos.urls')),  # plan de contenidos (staff)
+    path('novedades/', include('novedades.urls')),  # novedades (equipo y clientes)
     path('correo/', include('correo.urls')),      # correo del equipo
     path('notificaciones/', include('notificaciones.urls')),
     path('manifest.webmanifest', notificaciones_views.manifest, name='pwa_manifest'),

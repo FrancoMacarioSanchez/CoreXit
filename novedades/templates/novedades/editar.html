@@ -1,0 +1,106 @@
+{% extends base %}
+{% block title %}{% if n %}Editar novedad{% else %}Nueva novedad{% endif %} | CoreX{% endblock %}
+{% block header_title %}{% if n %}Editar novedad{% else %}Nueva novedad{% endif %}{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'novedades:gestion' %}" class="btn btn-ghost btn-sm">← Novedades</a>
+    <button class="btn btn-primary btn-sm" form="form-novedad" name="accion" value="publicar">{% if n.estado == 'publicada' %}Guardar cambios{% else %}Publicar{% endif %}</button>
+{% endblock %}
+
+{% block content %}
+<style>
+    .campo input:not([type=checkbox]):not([type=radio]), .campo select, .campo textarea { width: 100%; border-radius: .75rem; border: 1px solid rgb(148 163 184 / .35);
+        background: transparent; padding: .55rem .8rem; font-size: .875rem; }
+    .campo select:not([multiple]) option { color: #0f172a; }
+    .campo select[multiple] option { padding: .3rem .4rem; border-radius: .4rem; }
+    .campo .errorlist { list-style: none; padding: 0; margin: .25rem 0 0; color: #ef4444; font-size: .75rem; }
+    .opcion { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem .9rem; border-radius: .9rem; cursor: pointer;
+        border: 1px solid rgb(148 163 184 / .3); transition: all .15s; }
+    .opcion:has(input:checked) { border-color: rgb(99 102 241); background: rgb(99 102 241 / .08); }
+    .opcion input { margin-top: .2rem; accent-color: rgb(79 70 229); }
+</style>
+<form method="post" id="form-novedad" class="grid lg:grid-cols-[1fr_20rem] gap-6 items-start campo">
+    {% csrf_token %}
+    <div class="card card-pad space-y-5">
+        {{ form.non_field_errors }}
+        <div class="grid sm:grid-cols-[1fr_13rem] gap-4">
+            <div><label class="label" for="{{ form.titulo.id_for_label }}">Título</label>{{ form.titulo }}{{ form.titulo.errors }}</div>
+            <div><label class="label" for="{{ form.tipo.id_for_label }}">Tipo</label>{{ form.tipo }}{{ form.tipo.errors }}</div>
+        </div>
+        <div><label class="label" for="{{ form.cuerpo.id_for_label }}">Texto</label>{{ form.cuerpo }}{{ form.cuerpo.errors }}
+            <p class="text-xs muted mt-1">{{ form.cuerpo.help_text }}</p></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+            <div><label class="label" for="{{ form.link_url.id_for_label }}">{{ form.link_url.label }}</label>{{ form.link_url }}{{ form.link_url.errors }}</div>
+            <div><label class="label" for="{{ form.link_texto.id_for_label }}">{{ form.link_texto.label }}</label>{{ form.link_texto }}{{ form.link_texto.errors }}</div>
+        </div>
+
+        <fieldset class="space-y-3">
+            <legend class="label">Para quién</legend>
+            <div class="grid sm:grid-cols-3 gap-2">
+                {% for radio in form.audiencia %}<label class="opcion text-sm">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+            </div>
+            {{ form.audiencia.errors }}
+        </fieldset>
+
+        <fieldset class="space-y-3" id="bloque-clientes">
+            <legend class="label">Qué clientes</legend>
+            <div class="grid sm:grid-cols-3 gap-2">
+                {% for radio in form.alcance %}<label class="opcion text-sm">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+            </div>
+            <div id="bloque-servicio"><label class="label" for="{{ form.servicio.id_for_label }}">Sistema</label>{{ form.servicio }}{{ form.servicio.errors }}
+                <p class="text-xs muted mt-1">Le llega a los clientes que lo tienen contratado (activo, pendiente o suspendido).</p></div>
+            <div id="bloque-puntuales">
+                <label class="label" for="{{ form.clientes.id_for_label }}">Clientes</label>
+                <input type="search" id="buscar-cliente" placeholder="Buscar cliente…" class="mb-2">
+                {{ form.clientes }}{{ form.clientes.errors }}
+                <p class="text-xs muted mt-1">Ctrl / Cmd + clic para elegir varios.</p>
+            </div>
+        </fieldset>
+    </div>
+
+    <aside class="space-y-4">
+        <div class="card card-pad space-y-4">
+            <h3 class="card-title">Publicación</h3>
+            <div><label class="label" for="{{ form.publicar_desde.id_for_label }}">{{ form.publicar_desde.label }}</label>{{ form.publicar_desde }}{{ form.publicar_desde.errors }}
+                <p class="text-xs muted mt-1">{{ form.publicar_desde.help_text }}</p></div>
+            <div><label class="label" for="{{ form.visible_hasta.id_for_label }}">{{ form.visible_hasta.label }}</label>{{ form.visible_hasta }}{{ form.visible_hasta.errors }}
+                <p class="text-xs muted mt-1">{{ form.visible_hasta.help_text }}</p></div>
+            <label class="flex gap-2 items-start text-sm">{{ form.fijada }}<span><b>Fijar arriba</b><br><span class="muted text-xs">Se muestra primero hasta que la saques.</span></span></label>
+            <label class="flex gap-2 items-start text-sm">{{ form.notificar }}<span><b>Mandar notificación</b><br><span class="muted text-xs">Al publicarse llega como notificación{% if n.notificada %} (ya se mandó){% endif %}.</span></span></label>
+            {% if alcance is not None %}<p class="text-xs muted">Hoy le llega a <b>{{ alcance }}</b> persona{{ alcance|pluralize }}.</p>{% endif %}
+            <div class="flex flex-col gap-2 pt-1">
+                <button class="btn btn-primary" name="accion" value="publicar">{% if n.estado == 'publicada' %}Guardar cambios{% else %}Publicar{% endif %}</button>
+                {% if n.estado == 'publicada' %}<button class="btn btn-ghost" name="accion" value="despublicar">Pasar a borrador</button>
+                {% else %}<button class="btn btn-ghost" name="accion" value="borrador">Guardar borrador</button>{% endif %}
+                {% if n %}<a class="btn btn-ghost" href="{% url 'novedades:detalle' n.pk %}" target="_blank">Vista previa</a>{% endif %}
+            </div>
+        </div>
+    </aside>
+</form>
+{% if n %}
+<form method="post" action="{% url 'novedades:eliminar' n.pk %}" class="max-w-3xl" onsubmit="return confirm('¿Eliminar esta novedad? Se borra para todos.')">
+    {% csrf_token %}<button class="btn btn-danger btn-sm">Eliminar novedad</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const valor = (n) => document.querySelector(`input[name=${n}]:checked`)?.value;
+    const $ = (id) => document.getElementById(id);
+    function actualizar() {
+        const clientes = ['clientes', 'todos'].includes(valor('audiencia'));
+        $('bloque-clientes').hidden = !clientes;
+        $('bloque-servicio').hidden = !(clientes && valor('alcance') === 'servicio');
+        $('bloque-puntuales').hidden = !(clientes && valor('alcance') === 'clientes');
+    }
+    document.querySelectorAll('input[name=audiencia], input[name=alcance]').forEach((r) => r.addEventListener('change', actualizar));
+    actualizar();
+    const buscar = $('buscar-cliente'), lista = $('{{ form.clientes.id_for_label }}');
+    buscar?.addEventListener('input', () => {
+        const q = buscar.value.trim().toLowerCase();
+        [...lista.options].forEach((o) => { o.hidden = q && !o.text.toLowerCase().includes(q) && !o.selected; });
+    });
+})();
+</script>
+{% endblock %}

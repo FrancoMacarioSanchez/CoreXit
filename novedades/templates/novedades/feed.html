@@ -1,0 +1,35 @@
+{% extends base %}
+{% block title %}Novedades | CoreX{% endblock %}
+{% block header_title %}Novedades{% endblock %}
+{% block header_actions %}
+    {% if puede_publicar_novedades %}<a href="{% url 'novedades:gestion' %}" class="btn btn-ghost btn-sm">Gestionar</a>
+    <a href="{% url 'novedades:nueva' %}" class="btn btn-primary btn-sm">Nueva novedad</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm muted">{% if rol_staff %}Lo que se comparte con el equipo de CoreX.{% else %}Novedades, mejoras y avisos de tus sistemas.{% endif %}</p>
+    {% if sin_leer %}<form method="post" action="{% url 'novedades:marcar_todas' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Marcar las {{ sin_leer }} como leídas</button></form>{% endif %}
+</div>
+
+<div class="space-y-3 max-w-3xl">
+{% for n in novedades %}
+    <a href="{% url 'novedades:detalle' n.pk %}" class="card card-pad block hover:border-indigo-400 transition-colors relative {% if not n.leida %}ring-1 ring-indigo-500/40{% endif %}">
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+            {% if n.fijada %}<span class="badge badge-warn">📌 Fijada</span>{% endif %}
+            {% include "novedades/_tipo.html" %}
+            {% if not n.leida %}<span class="badge badge-info">Nueva</span>{% endif %}
+            <span class="muted ml-auto">{{ n.publicar_desde|date:"d/m/Y" }}</span>
+        </div>
+        <h2 class="text-lg font-bold mt-2">{{ n.titulo }}</h2>
+        <p class="text-sm muted mt-1 line-clamp-3">{{ n.cuerpo|striptags|truncatechars:280 }}</p>
+    </a>
+{% empty %}
+    <div class="card card-pad text-center py-14">
+        <p class="text-3xl">📭</p>
+        <p class="font-bold mt-2">No hay novedades por ahora.</p>
+        <p class="text-sm muted mt-1">Cuando publiquemos algo, lo vas a ver acá.</p>
+    </div>
+{% endfor %}
+</div>
+{% endblock %}

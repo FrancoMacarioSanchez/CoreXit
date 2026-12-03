@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'monitoreo',  # métricas del servidor y actividad del staff
     'igportal',   # portal de Instagram
     'contenidos',  # Marketing: plan de contenidos (ideas y calendario)
+    'novedades',   # novedades para el equipo y los clientes
     'correo',     # casillas de correo @corexit.tech del equipo
     'notificaciones',  # PWA + notificaciones push
 ]
@@ -90,6 +91,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'dashboard.context_processors.roles',
                 'notificaciones.context_processors.pwa',
+                'novedades.context_processors.novedades',
             ],
         },
     },

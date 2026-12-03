@@ -1,0 +1,22 @@
+{% extends base %}
+{% block title %}{{ n.titulo }} | Novedades{% endblock %}
+{% block header_title %}Novedades{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'novedades:feed' %}" class="btn btn-ghost btn-sm">← Todas</a>
+    {% if puede_publicar_novedades %}<a href="{% url 'novedades:editar' n.pk %}" class="btn btn-ghost btn-sm">Editar</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+<article class="card card-pad max-w-3xl space-y-4">
+    {% if not n.en_linea %}<div class="p-3 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 text-sm">Vista previa: {% if n.estado == 'borrador' %}es un borrador, nadie más la ve.{% elif n.programada %}se publica el {{ n.publicar_desde|date:"d/m/Y H:i" }}.{% else %}ya no está visible.{% endif %}</div>{% endif %}
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+        {% if n.fijada %}<span class="badge badge-warn">📌 Fijada</span>{% endif %}
+        {% include "novedades/_tipo.html" %}
+        <span class="muted">{{ n.publicar_desde|date:"j \d\e F \d\e Y" }}</span>
+    </div>
+    <h1 class="text-2xl font-black leading-tight">{{ n.titulo }}</h1>
+    <div class="prose-novedad text-[15px] leading-relaxed">{{ n.cuerpo|urlize|linebreaks }}</div>
+    {% if n.link_url %}<a href="{{ n.link_url }}" target="_blank" rel="noopener" class="btn btn-primary">{{ n.link_texto|default:"Ver más" }} →</a>{% endif %}
+</article>
+<style>.prose-novedad a { color: rgb(99 102 241); text-decoration: underline; } .prose-novedad p + p { margin-top: .8em; }</style>
+{% endblock %}

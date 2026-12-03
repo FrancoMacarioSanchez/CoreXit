@@ -1,0 +1,47 @@
+{% extends base %}
+{% block title %}Gestionar novedades | CoreX{% endblock %}
+{% block header_title %}Gestionar novedades{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'novedades:feed' %}" class="btn btn-ghost btn-sm">Ver como equipo</a>
+    <a href="{% url 'novedades:nueva' %}" class="btn btn-primary btn-sm">Nueva novedad</a>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap gap-2 text-xs">
+    <a href="?" class="badge {% if not estado %}badge-info{% else %}badge-mute{% endif %}">Todas</a>
+    <a href="?estado=en_linea" class="badge {% if estado == 'en_linea' %}badge-info{% else %}badge-mute{% endif %}">Publicadas</a>
+    <a href="?estado=programada" class="badge {% if estado == 'programada' %}badge-info{% else %}badge-mute{% endif %}">Programadas</a>
+    <a href="?estado=borrador" class="badge {% if estado == 'borrador' %}badge-info{% else %}badge-mute{% endif %}">Borradores</a>
+</div>
+
+<div class="card overflow-x-auto">
+<table class="tbl w-full">
+    <thead><tr><th>Novedad</th><th>Para</th><th>Estado</th><th>Leída por</th><th></th></tr></thead>
+    <tbody>
+    {% for n in novedades %}
+    <tr>
+        <td class="max-w-md">
+            <div class="flex flex-wrap gap-1.5 text-[11px] mb-1">{% if n.fijada %}<span class="badge badge-warn">📌</span>{% endif %}{% include "novedades/_tipo.html" %}</div>
+            <a class="font-semibold hover:underline" href="{% url 'novedades:editar' n.pk %}">{{ n.titulo }}</a>
+            <p class="text-xs muted">{{ n.creado_por.first_name|default:n.creado_por.username|default:"—" }} · {{ n.creado|date:"d/m/Y" }}</p>
+        </td>
+        <td class="text-sm">{{ n.descripcion_alcance }}<p class="text-xs muted">{{ n.alcance_total }} persona{{ n.alcance_total|pluralize }}</p></td>
+        <td class="whitespace-nowrap">
+            {% if n.estado == 'borrador' %}<span class="badge badge-mute">Borrador</span>
+            {% elif n.programada %}<span class="badge badge-warn">Programada</span><p class="text-xs muted mt-1">{{ n.publicar_desde|date:"d/m H:i" }}</p>
+            {% elif n.vencida %}<span class="badge badge-mute">Vencida</span>
+            {% else %}<span class="badge badge-ok">Publicada</span><p class="text-xs muted mt-1">{{ n.publicar_desde|date:"d/m H:i" }}</p>{% endif %}
+        </td>
+        <td class="text-sm whitespace-nowrap">{% if n.estado == 'publicada' %}{{ n.leidas }} / {{ n.alcance_total }}{% else %}—{% endif %}</td>
+        <td class="text-right whitespace-nowrap">
+            <a class="btn btn-ghost btn-sm" href="{% url 'novedades:detalle' n.pk %}">Ver</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'novedades:editar' n.pk %}">Editar</a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="text-center muted py-10">Todavía no hay novedades. <a class="link" href="{% url 'novedades:nueva' %}">Escribí la primera</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endblock %}
