@@ -5,28 +5,28 @@
 <div class="glass rounded-2xl max-w-xl mx-auto p-8 md:p-10 text-center">
   {% if estado == 'listo' %}
     <div class="mx-auto w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/50 grid place-items-center text-3xl">✓</div>
-    <h1 class="text-2xl font-black mt-5">¡Bienvenido a {{ plan.servicio.nombre }}!</h1>
+    <h1 class="text-2xl font-semibold tracking-tight mt-5">¡Bienvenido a {{ plan.servicio.nombre }}!</h1>
     <p class="text-slate-400 text-sm mt-2">Tu plan <b class="text-white">{{ plan.nombre }}</b> está activo{% if contratacion.mp_preapproval_id %} y el débito automático quedó configurado{% endif %}.</p>
     {% if tenant and tenant.estado == 'activo' and contratacion.url_acceso %}
       <a href="{{ contratacion.url_acceso }}" class="mt-7 inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 px-6 py-3 rounded-xl font-semibold text-sm">Entrar a mi sistema →</a>
       <p class="text-xs text-slate-500 mt-3">Te mandamos por email el acceso y la contraseña inicial.</p>
     {% else %}
-      <div class="mt-7 flex items-center justify-center gap-3 text-sm text-slate-300"><span class="w-4 h-4 rounded-full border-2 border-indigo-400 border-t-transparent animate-spin"></span>Estamos creando tu sistema…</div>
+      <div class="mt-7 flex items-center justify-center gap-3 text-sm text-slate-300"><span class="w-4 h-4 rounded-full border-2 border-brand-400 border-t-transparent animate-spin"></span>Estamos creando tu sistema…</div>
       <p class="text-xs text-slate-500 mt-3">Tarda unos minutos. Te avisamos por email cuando esté listo; también lo ves en tu portal.</p>
     {% endif %}
-    <a href="{% url 'portal:servicios' %}" class="block mt-6 text-xs text-indigo-300 hover:underline">Ir a mi portal</a>
+    <a href="{% url 'portal:servicios' %}" class="block mt-6 text-xs text-brand-400 hover:underline">Ir a mi portal</a>
   {% elif estado == 'fallo' %}
     <div class="mx-auto w-16 h-16 rounded-full bg-red-500/15 border border-red-400/50 grid place-items-center text-3xl">!</div>
-    <h1 class="text-2xl font-black mt-5">El pago no se completó</h1>
+    <h1 class="text-2xl font-semibold tracking-tight mt-5">El pago no se completó</h1>
     <p class="text-slate-400 text-sm mt-2">Mercado Pago no aprobó la suscripción. No se te cobró nada. Podés intentar de nuevo con otro medio de pago.</p>
     <a href="{% url 'portal:checkout' contratacion.id %}" class="mt-7 inline-flex mp px-6 py-3 rounded-xl font-semibold text-sm">Intentar de nuevo</a>
   {% else %}
     <div class="mx-auto w-16 h-16 rounded-full border-4 border-sky-400 border-t-transparent animate-spin"></div>
-    <h1 class="text-2xl font-black mt-6">Confirmando tu pago…</h1>
+    <h1 class="text-2xl font-semibold tracking-tight mt-6">Confirmando tu pago…</h1>
     <p class="text-slate-400 text-sm mt-2">Mercado Pago nos está avisando. Esta página se actualiza sola.</p>
     {% if intentos >= 25 %}
       <p class="text-xs text-amber-200 mt-5">Está tardando más de lo normal. No hace falta que pagues de nuevo: cuando se acredite te avisamos por email y se activa solo.</p>
-      <a href="?i=0" class="inline-block mt-4 text-xs text-indigo-300 hover:underline">Volver a consultar</a>
+      <a href="?i=0" class="inline-block mt-4 text-xs text-brand-400 hover:underline">Volver a consultar</a>
     {% endif %}
     <a href="{% url 'portal:servicios' %}" class="block mt-6 text-xs text-slate-500 hover:text-white">Ir a mi portal</a>
   {% endif %}

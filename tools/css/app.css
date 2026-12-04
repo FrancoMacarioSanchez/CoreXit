@@ -1,0 +1,162 @@
+/*
+ * Hoja de estilos del Hub (staff, clientes, desarrolladores, checkout y seguridad).
+ * Se compila a dashboard/static/hub/app.css con:  node tools/css/build.mjs
+ * (Tailwind v4 en tiempo de build: el navegador ya no descarga ni ejecuta Tailwind.)
+ */
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --color-ink-950: #08090c;
+    --color-ink-900: #0d0f14;
+    --color-ink-850: #12151c;
+    --color-ink-800: #181c25;
+    --color-ink-700: #232836;
+    --color-brand-400: #8b8cf8;
+    --color-brand-500: #6d6af2;
+    --color-brand-600: #5b54e8;
+    --ease-spring: cubic-bezier(.16, 1, .3, 1);
+    --animate-entrar: entrar .45s var(--ease-spring) both;
+    --animate-toast: toast .5s var(--ease-spring) both;
+    @keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @keyframes toast { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+}
+
+/* Compatibilidad con las plantillas escritas para Tailwind v3 */
+@layer base {
+    *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-slate-200, currentColor); }
+    .dark *, .dark ::after, .dark ::before { border-color: var(--color-slate-800, currentColor); }
+    button:not(:disabled), [role="button"]:not(:disabled), summary, label[for], select { cursor: pointer; }
+    input::placeholder, textarea::placeholder { color: var(--color-slate-400); }
+    html { -webkit-tap-highlight-color: transparent; text-rendering: optimizeLegibility; font-feature-settings: "cv11", "ss01", "ss03"; }
+    body { @apply bg-[#f6f7f9] text-slate-900 dark:bg-ink-950 dark:text-slate-100; }
+    ::selection { background: rgb(109 106 242 / .25); }
+    :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; border-radius: 6px; }
+    * { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / .35) transparent; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .35); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: rgb(148 163 184 / .6); }
+    @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+}
+@utility flex-grow { flex-grow: 1; }
+@utility flex-shrink-0 { flex-shrink: 0; }
+
+@layer components {
+    /* --------- superficies --------- */
+    .card {
+        @apply relative bg-white dark:bg-ink-900 border border-slate-200/80 dark:border-white/[.07] rounded-2xl
+               shadow-[0_1px_2px_rgb(15_23_42/.04),0_1px_1px_rgb(15_23_42/.03)] dark:shadow-none;
+    }
+    .card-pad { @apply p-5 sm:p-6; }
+    .card-title { @apply text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white; }
+    .card-head { @apply flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-white/[.06]; }
+    .muted { @apply text-slate-500 dark:text-slate-400; }
+    .seccion-titulo { @apply text-xs font-semibold uppercase tracking-[.08em] text-slate-400 dark:text-slate-500; }
+
+    /* --------- formularios --------- */
+    .label { @apply block text-[12px] font-medium text-slate-600 dark:text-slate-300 mb-1.5; }
+    .input, .campo input:not([type=checkbox]):not([type=radio]):not([type=file]), .campo select, .campo textarea {
+        @apply w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-ink-850
+               h-10 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 shadow-[0_1px_2px_rgb(15_23_42/.04)]
+               transition-[border-color,box-shadow] duration-150
+               hover:border-slate-300 dark:hover:border-white/20
+               focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+    }
+    select.input { @apply pr-9 appearance-none; background-repeat: no-repeat; background-position: right .75rem center; background-size: 16px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M8 9l4-4 4 4m0 6l-4 4-4-4'/%3E%3C/svg%3E"); }
+    textarea.input, .campo textarea { @apply h-auto min-h-[96px] leading-relaxed; }
+    select[multiple].input, .campo select[multiple] { @apply h-auto; }
+    input[type=checkbox], input[type=radio] { @apply accent-brand-500; }
+    .ayuda { @apply text-xs text-slate-500 dark:text-slate-400 mt-1.5; }
+    .errorlist { @apply text-xs font-medium text-red-500 mt-1.5 list-none p-0; }
+
+    /* --------- botones --------- */
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-[13px] font-semibold whitespace-nowrap
+               transition-all duration-150 active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none select-none;
+    }
+    .btn-sm { @apply h-8 px-3 text-xs rounded-lg; }
+    .btn-lg { @apply h-11 px-5 text-sm; }
+    .btn-primary {
+        @apply bg-brand-600 hover:bg-brand-500 text-white
+               shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_1px_2px_rgb(15_23_42/.2),0_4px_14px_-4px_rgb(91_84_232/.55)];
+    }
+    .btn-ghost {
+        @apply border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[.03] text-slate-700 dark:text-slate-200
+               hover:bg-slate-50 hover:border-slate-300 dark:hover:bg-white/[.07] shadow-[0_1px_2px_rgb(15_23_42/.04)];
+    }
+    .btn-ok { @apply bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white; }
+    .btn-danger { @apply bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white; }
+    .btn-mp { @apply bg-[#009EE3] hover:bg-[#008cd0] text-white shadow-[0_4px_14px_-4px_rgb(0_158_227/.6)]; }
+    .btn-icono { @apply inline-grid place-items-center w-9 h-9 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[.06] transition-colors; }
+
+    /* --------- etiquetas --------- */
+    .badge { @apply inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-[11px] font-semibold whitespace-nowrap ring-1 ring-inset; }
+    .badge-ok   { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/20; }
+    .badge-warn { @apply bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20; }
+    .badge-bad  { @apply bg-red-50 text-red-700 ring-red-600/15 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-400/20; }
+    .badge-info { @apply bg-brand-500/[.08] text-brand-600 ring-brand-500/20 dark:bg-brand-500/15 dark:text-brand-400 dark:ring-brand-400/25; }
+    .badge-mute { @apply bg-slate-100 text-slate-600 ring-slate-500/10 dark:bg-white/[.06] dark:text-slate-400 dark:ring-white/10; }
+
+    /* --------- tablas --------- */
+    .tbl { @apply w-full text-left text-[13px] border-separate border-spacing-0; }
+    .tbl thead th {
+        @apply sticky top-0 z-[1] bg-slate-50/95 dark:bg-ink-850/95 backdrop-blur py-2.5 px-4 text-[11px] font-semibold uppercase
+               tracking-[.06em] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/[.07] whitespace-nowrap;
+    }
+    .tbl thead tr { @apply border-0; }
+    .tbl td { @apply py-3 px-4 align-middle border-b border-slate-100 dark:border-white/[.05]; }
+    .tbl tbody tr { @apply transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[.025]; }
+    .tbl tbody tr:last-child td { @apply border-b-0; }
+    .tabla-scroll { @apply overflow-auto rounded-2xl; }
+
+    /* --------- KPIs --------- */
+    .kpi-valor { @apply text-[28px] leading-none font-semibold tracking-tight mt-3 text-slate-900 dark:text-white tabular-nums; }
+
+    /* --------- navegación --------- */
+    .link { @apply text-brand-600 dark:text-brand-400 font-medium hover:underline underline-offset-2; }
+    .nav-link {
+        @apply relative flex items-center justify-between gap-3 h-9 px-2.5 rounded-lg text-[13px] font-medium
+               text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white
+               hover:bg-slate-900/[.04] dark:hover:bg-white/[.05] transition-colors;
+    }
+    .nav-link svg { @apply w-[18px] h-[18px] text-slate-400 dark:text-slate-500 transition-colors; }
+    .nav-link:hover svg { @apply text-slate-600 dark:text-slate-300; }
+    .nav-link.activo {
+        @apply bg-white text-slate-900 dark:bg-white/[.07] dark:text-white
+               shadow-[0_1px_2px_rgb(15_23_42/.06),0_0_0_1px_rgb(15_23_42/.05)] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/.06)];
+    }
+    .nav-link.activo svg { @apply text-brand-500 dark:text-brand-400; }
+    .nav-link.activo::before { content: ""; @apply absolute -left-3 top-2 bottom-2 w-[3px] rounded-r-full bg-brand-500; }
+    .nav-grupo { @apply px-2.5 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-slate-400 dark:text-slate-500; }
+    .nav-contador { @apply min-w-5 h-5 px-1.5 grid place-items-center rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400; }
+
+    /* --------- pestañas / segmentos --------- */
+    .segmento { @apply inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/[.05] text-[13px]; }
+    .segmento > a, .segmento > button { @apply h-8 px-3 inline-flex items-center gap-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors; }
+    .segmento > .on { @apply bg-white dark:bg-ink-700 text-slate-900 dark:text-white shadow-[0_1px_2px_rgb(15_23_42/.08)]; }
+
+    /* --------- estados vacíos --------- */
+    .vacio { @apply flex flex-col items-center justify-center text-center gap-2 py-14 px-6 text-sm text-slate-500 dark:text-slate-400; }
+    .vacio svg { @apply w-10 h-10 text-slate-300 dark:text-slate-600 mb-1; }
+
+    /* --------- toasts --------- */
+    .toast { @apply pointer-events-auto flex items-start gap-3 w-[min(92vw,380px)] p-3.5 pr-3 rounded-2xl text-sm font-medium bg-white dark:bg-ink-800
+                    border border-slate-200 dark:border-white/10 shadow-[0_12px_40px_-12px_rgb(15_23_42/.35)] animate-toast; }
+
+    /* --------- paleta de comandos --------- */
+    .cmd-item { @apply flex items-center gap-3 px-3 h-10 rounded-lg text-sm text-slate-700 dark:text-slate-200 cursor-pointer; }
+    .cmd-item[aria-selected="true"] { @apply bg-brand-500/10 text-brand-600 dark:text-white dark:bg-white/[.08]; }
+
+    /* --------- esqueleto de carga --------- */
+    .skeleton { @apply rounded-lg bg-slate-200/70 dark:bg-white/[.06] animate-pulse; }
+}
+
+/* Entrada suave del contenido (no se repite al volver con el botón atrás) */
+.entrar > * { animation: var(--animate-entrar); }
+.entrar > *:nth-child(2) { animation-delay: 30ms; }
+.entrar > *:nth-child(3) { animation-delay: 60ms; }
+.entrar > *:nth-child(4) { animation-delay: 90ms; }

@@ -394,3 +394,38 @@ def tareas(request):
         ('resuelto', 'Hecho (últimas)', qs.filter(estado__in=['resuelto', 'cerrado']).order_by('-updated_at')[:15]),
     ]
     return render(request, 'staff/tareas.html', _ctx('tareas', columnas=columnas, form=form))
+
+
+@staff_required
+def reportes(request):
+    """Reportes con gráficos: ingresos, suscripciones, clientes y soporte (con exportación CSV)."""
+    import csv
+
+    from django.http import HttpResponse
+
+    from dashboard.servicios.reportes import PERIODOS, Reporte, servicios_para_filtro
+
+    periodo = request.GET.get('periodo') if request.GET.get('periodo') in PERIODOS else '12'
+    servicios = servicios_para_filtro()
+    servicio = servicios.filter(pk=request.GET.get('servicio') or 0).first() if (request.GET.get('servicio') or '').isdigit() else None
+    rep = Reporte(int(periodo), servicio)
+    series = rep.series()
+    tabla = rep.tabla_mensual(series)
+
+    if request.GET.get('formato') == 'csv':
+        resp = HttpResponse(content_type='text/csv; charset=utf-8')
+        nombre = f'reporte-corex-{periodo}m{"-" + servicio.slug if servicio else ""}.csv'
+        resp['Content-Disposition'] = f'attachment; filename="{nombre}"'
+        resp.write('﻿')
+        w = csv.writer(resp, delimiter=';')
+        w.writerow(['Mes', 'Facturado', 'Cobrado', 'MRR al cierre', 'Altas', 'Bajas', 'Clientes nuevos', 'Tickets'])
+        for f in tabla:
+            w.writerow([f['mes'], f"{f['facturado']:.2f}".replace('.', ','), f"{f['cobrado']:.2f}".replace('.', ','),
+                        f"{f['mrr']:.2f}".replace('.', ','), f['altas'], f['bajas'], f['nuevos'], f['tickets']])
+        return resp
+
+    return render(request, 'staff/reportes.html', _ctx(
+        'reportes', periodo=periodo, periodos=PERIODOS, servicios=servicios, servicio=servicio,
+        kpis=rep.kpis(), series=series, dist=rep.distribuciones(), top=rep.top_clientes(), tabla=tabla,
+        desde=rep.desde, hasta=rep.hasta,
+    ))

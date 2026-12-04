@@ -108,3 +108,25 @@ def enmascarar(token):
     if len(t) <= 8:
         return '•' * len(t)
     return f'{t[:4]}••••••••{t[-4:]}'
+
+
+@register.simple_tag
+def asset(ruta):
+    """URL de un archivo estático con ?v=<hash del contenido>: el navegador lo cachea para siempre y se
+    actualiza solo cuando cambia (sin depender de ManifestStaticFilesStorage)."""
+    from django.templatetags.static import static
+    return f'{static(ruta)}?v={_version_asset(ruta)}'
+
+
+def _version_asset(ruta, _cache={}):
+    if ruta not in _cache:
+        import hashlib
+
+        from django.contrib.staticfiles import finders
+        archivo = finders.find(ruta)
+        try:
+            with open(archivo, 'rb') as f:
+                _cache[ruta] = hashlib.md5(f.read()).hexdigest()[:10]
+        except (TypeError, OSError):
+            _cache[ruta] = '0'
+    return _cache[ruta]

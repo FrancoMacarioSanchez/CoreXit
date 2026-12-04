@@ -28,7 +28,7 @@
       <div class="flex justify-between p-4"><span class="text-slate-400">Facturado a</span><span class="text-right">{{ perfil.empresa|default:perfil.nombre }}{% if perfil.cuit_cuil %}<br><span class="text-xs text-slate-500">CUIT {{ perfil.cuit_cuil }}</span>{% endif %}</span></div>
       <div class="flex justify-between p-4"><span class="text-slate-400">Primer cobro</span><span>Hoy</span></div>
       <div class="flex justify-between p-4"><span class="text-slate-400">Próximo débito</span><span>{{ proximo_cobro|date:"d/m/Y" }}</span></div>
-      <div class="flex justify-between items-center p-4"><span class="font-semibold">Total hoy</span><span class="text-2xl font-black text-emerald-400">{{ precio|pesos:2 }}</span></div>
+      <div class="flex justify-between items-center p-4"><span class="font-semibold">Total hoy</span><span class="text-2xl font-semibold tracking-tight text-emerald-400">{{ precio|pesos:2 }}</span></div>
     </div>
 
     <form method="post" class="mt-6" id="pagar">

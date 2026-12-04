@@ -1,196 +1,178 @@
-{% load static %}<!DOCTYPE html>
+{% load static corex %}<!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{% block title %}CoreX{% endblock %}</title>
-    <link rel="icon" href="{% static 'landing/logo.png' %}">
-    <meta name="theme-color" content="#0b1120">
-    {% include "notificaciones/_pwa_head.html" %}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
     <script>
-        tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } } };
+        /* Antes de pintar: tema y menú colapsado, para que no parpadee */
         try {
             if (localStorage.getItem('corex_theme') === 'light') document.documentElement.classList.remove('dark');
+            if (localStorage.getItem('corex_menu') === 'colapsado') document.documentElement.classList.add('menu-colapsado-ini');
         } catch (e) {}
     </script>
-    <style type="text/tailwindcss">
-        @layer components {
-            .card { @apply bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm; }
-            .card-pad { @apply p-6; }
-            .card-title { @apply text-base font-bold text-slate-900 dark:text-white; }
-            .muted { @apply text-slate-500 dark:text-slate-400; }
-            .label { @apply block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1; }
-            .input { @apply w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500; }
-            .btn { @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50; }
-            .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
-            .btn-primary { @apply bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/20; }
-            .btn-ghost { @apply border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800; }
-            .btn-ok { @apply bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white; }
-            .btn-danger { @apply bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white; }
-            .btn-mp { @apply bg-[#009EE3] hover:bg-[#0087C1] text-white; }
-            .badge { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide whitespace-nowrap; }
-            .badge-ok { @apply bg-emerald-500/10 text-emerald-600 dark:text-emerald-400; }
-            .badge-warn { @apply bg-amber-500/10 text-amber-600 dark:text-amber-400; }
-            .badge-bad { @apply bg-red-500/10 text-red-600 dark:text-red-400; }
-            .badge-info { @apply bg-indigo-500/10 text-indigo-600 dark:text-indigo-400; }
-            .badge-mute { @apply bg-slate-500/10 text-slate-500 dark:text-slate-400; }
-            .tbl { @apply w-full text-left text-sm border-collapse; }
-            .tbl thead tr { @apply border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-900/40; }
-            .tbl th { @apply py-3 px-4 font-bold; }
-            .tbl td { @apply py-3.5 px-4 align-middle; }
-            .tbl tbody tr { @apply border-b border-slate-100 dark:border-slate-800/70 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors; }
-            .kpi-valor { @apply text-3xl font-black mt-3 text-slate-900 dark:text-white; }
-            .link { @apply text-indigo-600 dark:text-indigo-400 hover:underline; }
-            .nav-link { @apply flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors; }
-            .nav-link.activo { @apply bg-indigo-600 text-white shadow-sm hover:bg-indigo-600; }
-            .nav-grupo { @apply px-3 pt-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500; }
-            .errorlist { @apply text-xs text-red-500 mt-1; }
+    <link rel="icon" href="{% static 'landing/logo.png' %}">
+    <meta name="theme-color" content="#08090c" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="{% asset 'hub/app.css' %}">
+    {% include "notificaciones/_pwa_head.html" %}
+    <style>
+        /* Layout de la aplicación */
+        .app { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100dvh; transition: grid-template-columns .3s cubic-bezier(.16,1,.3,1); }
+        .menu-colapsado .app, .menu-colapsado-ini .app { grid-template-columns: 72px minmax(0, 1fr); }
+        .menu-colapsado #sidebar .ocultable, .menu-colapsado-ini #sidebar .ocultable { display: none; }
+        .menu-colapsado #sidebar .nav-link, .menu-colapsado-ini #sidebar .nav-link { justify-content: center; }
+        .menu-colapsado #sidebar .nav-grupo, .menu-colapsado-ini #sidebar .nav-grupo { font-size: 0; padding: .75rem 0 .25rem; }
+        .menu-colapsado #sidebar .nav-grupo::after, .menu-colapsado-ini #sidebar .nav-grupo::after { content: ""; display: block; height: 1px; margin: 0 .75rem; background: currentColor; opacity: .25; }
+        @media (max-width: 1023px) {
+            .app, .menu-colapsado .app, .menu-colapsado-ini .app { grid-template-columns: minmax(0, 1fr); }
+            #sidebar { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 40; transform: translateX(-105%); transition: transform .3s cubic-bezier(.16,1,.3,1); }
+            .menu-abierto #sidebar { transform: none; }
+            .menu-abierto #sidebar-overlay { display: block; }
+            #sidebar .ocultable { display: revert !important; }
         }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 antialiased font-sans">
-<div class="flex h-screen overflow-hidden">
+<body class="antialiased font-sans">
+<script>if (document.documentElement.classList.contains('menu-colapsado-ini')) { document.body.classList.add('menu-colapsado'); document.documentElement.classList.remove('menu-colapsado-ini'); }</script>
+<a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn btn-primary">Ir al contenido</a>
 
-    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 z-20 bg-black/60 backdrop-blur-sm hidden lg:hidden"></div>
+<div id="sidebar-overlay" onclick="toggleSidebar(false)" class="hidden fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"></div>
 
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 w-64 -translate-x-full lg:translate-x-0 lg:static transition-transform duration-300 flex flex-col bg-white dark:bg-[#0b1120] border-r border-slate-200 dark:border-slate-800/80">
-        <div class="flex items-center justify-between h-16 px-6 border-b border-slate-200 dark:border-slate-800/80">
-            <a href="{% url 'redirect_post_login' %}" class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl {% block area_color %}bg-indigo-600{% endblock %} flex items-center justify-center text-white font-black text-lg">C</div>
-                <div>
-                    <span class="font-extrabold text-lg tracking-tight">Core<span class="text-indigo-500">X</span></span>
-                    <span class="block text-[10px] font-mono uppercase tracking-widest text-slate-400 -mt-1">{% block area_nombre %}{% endblock %}</span>
-                </div>
+<div class="app">
+    <!-- ============ Barra lateral ============ -->
+    <aside id="sidebar" class="flex flex-col min-h-0 bg-[#fbfbfc] dark:bg-ink-900 border-r border-slate-200/80 dark:border-white/[.06]">
+        <div class="flex items-center justify-between gap-2 h-16 px-4 shrink-0">
+            <a href="{% url 'redirect_post_login' %}" class="flex items-center gap-2.5 min-w-0">
+                <span class="w-8 h-8 rounded-[10px] {% block area_color %}bg-brand-600{% endblock %} grid place-items-center text-white font-bold text-[15px] shadow-[inset_0_1px_0_rgb(255_255_255/.25),0_2px_6px_rgb(15_23_42/.25)] shrink-0">C</span>
+                <span class="ocultable min-w-0 leading-tight">
+                    <span class="block font-semibold text-[15px] tracking-tight">Core<span class="text-brand-500">X</span></span>
+                    <span class="block text-[11px] text-slate-500 dark:text-slate-400 truncate">{% block area_nombre %}{% endblock %}</span>
+                </span>
             </a>
-            <button onclick="toggleSidebar()" class="lg:hidden text-slate-400">✕</button>
+            <button onclick="toggleColapsar()" class="ocultable hidden lg:inline-grid btn-icono !w-8 !h-8" title="Achicar menú" aria-label="Achicar menú">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16"/></svg>
+            </button>
+            <button onclick="toggleSidebar(false)" class="lg:hidden btn-icono !w-8 !h-8" aria-label="Cerrar menú">✕</button>
         </div>
 
-        <nav class="flex-1 px-4 py-2 space-y-1 overflow-y-auto text-sm font-medium">
+        <div class="px-3 pb-1 shrink-0">
+            <button type="button" onclick="abrirComandos()" class="w-full flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/[.08] bg-white dark:bg-white/[.03] text-[13px] text-slate-400 hover:border-slate-300 dark:hover:border-white/15 transition-colors" title="Buscar (Ctrl+K)">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                <span class="ocultable flex-1 text-left">Buscar…</span>
+                <kbd class="ocultable text-[10px] font-medium px-1.5 py-0.5 rounded border border-slate-200 dark:border-white/10">Ctrl K</kbd>
+            </button>
+        </div>
+
+        <nav class="flex-1 min-h-0 overflow-y-auto px-3 pb-4" aria-label="Menú principal">
             {% block nav %}{% endblock %}
 
             {% if rol_staff or rol_dev %}
-                <div class="nav-grupo">Cambiar de área</div>
+                <div class="nav-grupo">Áreas</div>
                 {% if rol_staff %}
-                    <a href="{% url 'staff:inicio' %}" class="nav-link"><span>🏢 Backoffice staff</span></a>
+                    <a href="{% url 'staff:inicio' %}" class="nav-link" title="Backoffice staff"><span class="flex items-center gap-3">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg><span class="ocultable">Backoffice staff</span></span></a>
                 {% endif %}
                 {% if rol_dev %}
-                    <a href="{% url 'devpanel:inicio' %}" class="nav-link"><span>🛠️ Panel desarrolladores</span></a>
+                    <a href="{% url 'devpanel:inicio' %}" class="nav-link" title="Panel desarrolladores"><span class="flex items-center gap-3">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg><span class="ocultable">Desarrolladores</span></span></a>
                 {% endif %}
                 {% if user.is_superuser %}
-                    <a href="{% url 'admin:index' %}" class="nav-link" target="_blank"><span>⚙️ Admin Django ↗</span></a>
+                    <a href="{% url 'admin:index' %}" class="nav-link" target="_blank" title="Admin Django"><span class="flex items-center gap-3">
+                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span class="ocultable">Admin Django ↗</span></span></a>
                 {% endif %}
             {% endif %}
         </nav>
 
-        <div class="p-4 border-t border-slate-200 dark:border-slate-800/80">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-full bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-500 font-bold uppercase shrink-0">
-                        {{ user.username|slice:":2" }}
-                    </div>
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold truncate">{{ user.get_full_name|default:user.username }}</p>
-                        <p class="text-xs text-slate-400 truncate">{{ user.email|default:"" }}</p>
-                    </div>
+        <div class="p-3 border-t border-slate-200/80 dark:border-white/[.06] shrink-0">
+            <div class="flex items-center gap-2.5 p-1.5 rounded-xl">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 grid place-items-center text-white text-xs font-semibold uppercase shrink-0" title="{{ user.get_full_name|default:user.username }}">{{ user.username|slice:":2" }}</span>
+                <div class="ocultable min-w-0 flex-1 leading-tight">
+                    <p class="text-[13px] font-semibold truncate">{{ user.get_full_name|default:user.username }}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ user.email|default:"" }}</p>
                 </div>
-                <a href="{% url 'seguridad:panel' %}" title="Verificación en dos pasos" class="p-2 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-indigo-500/10 shrink-0">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                <a href="{% url 'seguridad:panel' %}" title="Seguridad: verificación en dos pasos" class="ocultable btn-icono !w-8 !h-8">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                 </a>
-                <form method="post" action="{% url 'logout' %}">
+                <form method="post" action="{% url 'logout' %}" class="ocultable">
                     {% csrf_token %}
-                    <button type="submit" title="Cerrar sesión" class="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10">
-                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    <button type="submit" title="Cerrar sesión" class="btn-icono !w-8 !h-8 hover:!text-red-500">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                     </button>
                 </form>
             </div>
         </div>
     </aside>
 
-    <div class="flex-1 flex flex-col overflow-hidden">
-        <header class="h-16 shrink-0 bg-white/80 dark:bg-[#0b1120]/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between px-6 gap-4">
+    <!-- ============ Contenido ============ -->
+    <div class="flex flex-col min-w-0 min-h-0">
+        <header class="sticky top-0 z-20 h-16 shrink-0 flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 bg-[#f6f7f9]/80 dark:bg-ink-950/75 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[.06]">
             <div class="flex items-center gap-3 min-w-0">
-                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <button onclick="toggleSidebar(true)" class="lg:hidden btn-icono" aria-label="Abrir menú">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
                 <div class="min-w-0">
-                    {% block breadcrumb %}{% endblock %}
-                    <h1 class="text-lg font-bold truncate">{% block header_title %}Panel{% endblock %}</h1>
+                    <div class="text-[12px] text-slate-500 dark:text-slate-400 truncate [&_a]:hover:text-slate-900 dark:[&_a]:hover:text-white">{% block breadcrumb %}{% endblock %}</div>
+                    <h1 class="text-[17px] font-semibold tracking-tight truncate">{% block header_title %}Panel{% endblock %}</h1>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
                 {% block header_actions %}{% endblock %}
-                <a href="{% url 'notificaciones:preferencias' %}" data-push-campana title="Notificaciones" class="relative p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 hover:border-indigo-500 text-slate-500 dark:text-slate-300 data-[estado=activas]:text-indigo-600 dark:data-[estado=activas]:text-indigo-400">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2c0 .53-.21 1.04-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                    <span data-push-punto hidden class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0b1120]"></span>
+                <button type="button" onclick="abrirComandos()" class="btn-icono sm:hidden" aria-label="Buscar">
+                    <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                </button>
+                <a href="{% url 'notificaciones:preferencias' %}" data-push-campana title="Notificaciones" class="relative btn-icono data-[estado=activas]:text-brand-500">
+                    <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2c0 .53-.21 1.04-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                    <span data-push-punto hidden class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#f6f7f9] dark:ring-ink-950"></span>
                 </a>
-                <button onclick="toggleTheme()" title="Cambiar tema" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 hover:border-indigo-500">
-                    <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                    <svg class="w-4 h-4 block dark:hidden text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                <button onclick="toggleTheme()" title="Cambiar tema" class="btn-icono" aria-label="Cambiar tema">
+                    <svg class="w-[18px] h-[18px] hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    <svg class="w-[18px] h-[18px] block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 </button>
             </div>
         </header>
 
-        <main class="flex-1 overflow-y-auto p-6 lg:p-8">
-            <div class="max-w-7xl mx-auto space-y-6">
-                {% if messages %}
-                    <div class="space-y-2">
-                        {% for message in messages %}
-                            <div class="p-4 rounded-xl border text-sm font-medium flex items-center justify-between gap-4
-                                {% if message.tags == 'success' %}bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400
-                                {% elif message.tags == 'error' %}bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400
-                                {% elif message.tags == 'warning' %}bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400
-                                {% else %}bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-400{% endif %}">
-                                <span>{{ message }}</span>
-                                <button onclick="this.parentElement.remove()" class="text-xs opacity-60 hover:opacity-100">✕</button>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% endif %}
+        <main id="contenido" class="flex-1 min-h-0 overflow-y-auto">
+            <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6 entrar">
                 {% block content %}{% endblock %}
             </div>
         </main>
     </div>
 </div>
 
-<script>
-    function toggleSidebar() {
-        document.getElementById('sidebar').classList.toggle('-translate-x-full');
-        document.getElementById('sidebar-overlay').classList.toggle('hidden');
-    }
-    function toggleTheme() {
-        const dark = document.documentElement.classList.toggle('dark');
-        try { localStorage.setItem('corex_theme', dark ? 'dark' : 'light'); } catch (e) {}
-    }
-    function copiar(texto, btn) {
-        navigator.clipboard.writeText(texto).then(() => {
-            const o = btn.innerText; btn.innerText = '¡Copiado!'; setTimeout(() => btn.innerText = o, 1400);
-        });
-    }
-    function filtrarTabla(input, idTabla) {
-        const f = input.value.toLowerCase();
-        document.querySelectorAll('#' + idTabla + ' tbody tr').forEach(tr => {
-            tr.style.display = tr.innerText.toLowerCase().includes(f) ? '' : 'none';
-        });
-    }
-    // Defaults de Chart.js legibles en tema claro y oscuro
-    if (window.Chart) {
-        Chart.defaults.color = '#94a3b8';
-        Chart.defaults.borderColor = 'rgba(148,163,184,0.15)';
-        Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-        Chart.defaults.plugins.legend.labels.boxWidth = 12;
-        Chart.defaults.maintainAspectRatio = false;
-    }
-    const PALETA = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#a855f7', '#ec4899', '#84cc16'];
-    function leerJSON(id) { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; }
-    function fmtNum(v) { return v == null ? '—' : Number(v).toLocaleString('es-AR', {maximumFractionDigits: 2}); }
-</script>
+<!-- Avisos -->
+{% if messages %}
+<div class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite">
+    {% for message in messages %}
+    <div class="toast" data-toast="{{ message.tags }}" role="status">
+        <span class="mt-0.5 w-5 h-5 rounded-full grid place-items-center shrink-0 text-white text-[11px] font-bold
+            {% if message.tags == 'success' %}bg-emerald-500{% elif message.tags == 'error' %}bg-red-500{% elif message.tags == 'warning' %}bg-amber-500{% else %}bg-brand-500{% endif %}">{% if message.tags == 'success' %}✓{% elif message.tags == 'error' %}!{% elif message.tags == 'warning' %}!{% else %}i{% endif %}</span>
+        <span class="flex-1 text-slate-700 dark:text-slate-200">{{ message }}</span>
+        <button type="button" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1" aria-label="Cerrar">✕</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Paleta de comandos (Ctrl/⌘ + K) -->
+<div id="comandos" hidden class="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm p-4 pt-[12vh]">
+    <div class="mx-auto max-w-lg rounded-2xl bg-white dark:bg-ink-850 border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden animate-toast" role="dialog" aria-label="Buscar">
+        <div class="flex items-center gap-3 px-4 border-b border-slate-100 dark:border-white/[.07]">
+            <svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="comandos-buscar" class="flex-1 h-14 bg-transparent text-[15px] outline-none" placeholder="¿A dónde querés ir?" autocomplete="off">
+            <kbd class="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-white/10 text-slate-400">Esc</kbd>
+        </div>
+        <div id="comandos-lista" class="max-h-[50vh] overflow-y-auto p-2" role="listbox"></div>
+    </div>
+</div>
+
+{% if not sin_graficos %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>{% endif %}
+<script src="{% asset 'hub/app.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

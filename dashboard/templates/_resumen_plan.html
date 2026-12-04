@@ -1,13 +1,13 @@
 {% load corex %}
-<div class="text-[11px] font-bold tracking-[.2em] uppercase text-indigo-400">{{ plan.servicio.nombre }}</div>
-<h2 class="text-2xl font-black mt-1">Plan {{ plan.nombre }}</h2>
+<div class="text-[11px] font-bold tracking-[.2em] uppercase text-brand-400">{{ plan.servicio.nombre }}</div>
+<h2 class="text-2xl font-semibold tracking-tight mt-1">Plan {{ plan.nombre }}</h2>
 <div class="mt-5">
   {% if precio <= 0 %}
-    <div class="text-4xl font-black text-emerald-400">Gratis</div>
+    <div class="text-4xl font-semibold tracking-tight text-emerald-400">Gratis</div>
     <p class="text-xs text-slate-400 mt-1">Sin tarjeta. Podés pasarte a un plan pago cuando quieras.</p>
   {% else %}
     <div class="flex items-end gap-1">
-      <span class="text-4xl font-black text-emerald-400">{{ precio|pesos:0 }}</span>
+      <span class="text-4xl font-semibold tracking-tight text-emerald-400">{{ precio|pesos:0 }}</span>
       <span class="text-sm text-slate-400 mb-1">/ {% if frecuencia == 'anual' %}año{% else %}mes{% endif %}</span>
     </div>
     {% if frecuencia == 'anual' and ahorro %}

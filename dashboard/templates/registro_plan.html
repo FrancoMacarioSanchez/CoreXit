@@ -12,7 +12,7 @@
     {% include "_resumen_plan.html" %}
     {% if otros_planes %}
     <div class="mt-6 text-xs text-slate-500">¿Otro plan?
-      {% for o in otros_planes %}<a class="text-indigo-300 hover:underline" href="{% url 'registro_plan' o.id 'mensual' %}">{{ o.nombre }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}
+      {% for o in otros_planes %}<a class="text-brand-400 hover:underline" href="{% url 'registro_plan' o.id 'mensual' %}">{{ o.nombre }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}
     </div>
     {% endif %}
   </aside>
@@ -92,12 +92,12 @@
         </div>
 
         <label class="flex items-start gap-3 bg-slate-900/40 p-3 rounded-xl border {% if form.aceptar_terminos.errors %}border-red-500/50{% else %}border-slate-800{% endif %} text-xs text-slate-300">
-          <input type="checkbox" name="aceptar_terminos" required class="mt-0.5 w-4 h-4 accent-indigo-500" {% if form.aceptar_terminos.value %}checked{% endif %}>
-          <span>Acepto los <a href="{% url 'terminos_condiciones' %}" target="_blank" class="text-indigo-300 hover:underline">Términos y Condiciones</a>{% if not gratis %} y el cobro automático del plan elegido{% endif %}.</span>
+          <input type="checkbox" name="aceptar_terminos" required class="mt-0.5 w-4 h-4 accent-brand-500" {% if form.aceptar_terminos.value %}checked{% endif %}>
+          <span>Acepto los <a href="{% url 'terminos_condiciones' %}" target="_blank" class="text-brand-400 hover:underline">Términos y Condiciones</a>{% if not gratis %} y el cobro automático del plan elegido{% endif %}.</span>
         </label>
       </fieldset>
 
-      <button type="submit" id="btn" class="mt-7 w-full {% if gratis %}bg-emerald-600 hover:bg-emerald-500{% else %}bg-indigo-600 hover:bg-indigo-500{% endif %} text-white font-semibold py-3.5 rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-60">
+      <button type="submit" id="btn" class="mt-7 w-full {% if gratis %}bg-emerald-600 hover:bg-emerald-500{% else %}bg-brand-600 hover:bg-brand-500{% endif %} text-white font-semibold py-3.5 rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-60">
         <span id="btn-txt" data-registro="{% if gratis %}Crear cuenta gratis{% else %}Crear cuenta y seguir al pago{% endif %}" data-login="{% if gratis %}Ingresar y activar{% else %}Ingresar y seguir al pago{% endif %}">{% if modo == 'login' %}{% if gratis %}Ingresar y activar{% else %}Ingresar y seguir al pago{% endif %}{% else %}{% if gratis %}Crear cuenta gratis{% else %}Crear cuenta y seguir al pago{% endif %}{% endif %}</span>
         <span aria-hidden="true">→</span>
       </button>

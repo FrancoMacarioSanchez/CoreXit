@@ -1,6 +1,6 @@
 {% extends "base_app.html" %}
-{% block area_nombre %}Dev Console{% endblock %}
-{% block area_color %}bg-emerald-600{% endblock %}
+{% block area_nombre %}Desarrolladores{% endblock %}
+{% block area_color %}bg-gradient-to-br from-emerald-500 to-teal-600{% endblock %}
 {% block nav %}
     <div class="nav-grupo">Plataforma</div>
     {% url 'devpanel:inicio' as u %}{% include "partials/nav_item.html" with href=u clave="inicio" label="Estado general" icon="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" %}
@@ -16,11 +16,11 @@
     <div class="nav-grupo">SaaS</div>
     {% for sv in servicios_nav %}
         {% with k=sv.id|stringformat:"s" %}{% with clave="servicio-"|add:k %}
-        <a href="{% url 'devpanel:servicio' sv.id %}" class="nav-link {% if seccion == clave %}activo{% endif %}">
-            <span class="flex items-center gap-3"><span class="w-2.5 h-2.5 rounded-full ml-1.5 mr-1" style="background: {{ sv.color }}"></span>{{ sv.nombre }}</span>
+        <a href="{% url 'devpanel:servicio' sv.id %}" class="nav-link {% if seccion == clave %}activo{% endif %}" title="{{ sv.nombre }}">
+            <span class="flex items-center gap-3"><span class="w-[18px] grid place-items-center shrink-0"><span class="w-2.5 h-2.5 rounded-full ring-4 ring-black/5 dark:ring-white/5" style="background: {{ sv.color }}"></span></span><span class="ocultable">{{ sv.nombre }}</span></span>
         </a>
         {% endwith %}{% endwith %}
     {% empty %}
-        <p class="px-3 text-xs muted">Cargá los SaaS desde el admin (Servicios).</p>
+        <p class="ocultable px-3 text-xs muted">Cargá los SaaS desde el admin (Servicios).</p>
     {% endfor %}
 {% endblock %}

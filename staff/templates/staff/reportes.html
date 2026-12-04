@@ -1,0 +1,206 @@
+{% extends "staff/base.html" %}
+{% load corex %}
+{% block title %}Reportes | CoreX{% endblock %}
+{% block breadcrumb %}Backoffice · {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}{% endblock %}
+{% block header_title %}Reportes{% endblock %}
+{% block header_actions %}
+<a class="btn btn-ghost btn-sm hidden sm:inline-flex" href="?periodo={{ periodo }}{% if servicio %}&servicio={{ servicio.pk }}{% endif %}&formato=csv">
+    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>Exportar CSV</a>
+{% endblock %}
+
+{% block content %}
+<!-- Filtros -->
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <nav class="segmento" aria-label="Período">
+        {% for v, t in periodos.items %}<a href="?periodo={{ v }}{% if servicio %}&servicio={{ servicio.pk }}{% endif %}" class="{% if v == periodo %}on{% endif %}">{{ t }}</a>{% endfor %}
+    </nav>
+    <form method="get" class="flex items-center gap-2">
+        <input type="hidden" name="periodo" value="{{ periodo }}">
+        <select name="servicio" class="input !h-9 !py-1 !w-auto text-[13px]" onchange="this.form.submit()" aria-label="Sistema">
+            <option value="">Todos los sistemas</option>
+            {% for s in servicios %}<option value="{{ s.pk }}" {% if servicio and servicio.pk == s.pk %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}
+        </select>
+    </form>
+</div>
+
+<!-- KPIs principales -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+    {% include "staff/_kpi_reporte.html" with titulo="Cobrado en el período" k=kpis.cobrado %}
+    {% with arr=kpis.arr|pesos %}{% include "staff/_kpi_reporte.html" with titulo="MRR actual" k=kpis.mrr sub="ARR "|add:arr %}{% endwith %}
+    {% include "staff/_kpi_reporte.html" with titulo="Altas de suscripciones" k=kpis.altas %}
+    {% with churn=kpis.churn|floatformat:"-1" %}{% include "staff/_kpi_reporte.html" with titulo="Bajas" k=kpis.bajas sub="Churn del período: "|add:churn|add:"%" %}{% endwith %}
+</div>
+
+<!-- Indicadores secundarios -->
+<div class="card grid grid-cols-2 lg:grid-cols-5 divide-x divide-y lg:divide-y-0 divide-slate-100 dark:divide-white/[.06]">
+    <div class="p-4 sm:p-5"><p class="text-xs muted">Clientes nuevos</p><p class="text-xl font-semibold mt-1 tabular-nums">{{ kpis.nuevos.valor }}
+        {% if kpis.nuevos.variacion is not None %}<span class="text-xs font-medium {% if kpis.nuevos.tendencia == 'buena' %}text-emerald-500{% elif kpis.nuevos.tendencia == 'mala' %}text-red-500{% else %}muted{% endif %}">{% if kpis.nuevos.variacion > 0 %}+{% endif %}{{ kpis.nuevos.variacion|floatformat:"-1" }}%</span>{% endif %}</p></div>
+    <div class="p-4 sm:p-5"><p class="text-xs muted">Clientes activos</p><p class="text-xl font-semibold mt-1 tabular-nums">{{ kpis.clientes_activos }}</p></div>
+    <div class="p-4 sm:p-5"><p class="text-xs muted">Ingreso por cliente (ARPA)</p><p class="text-xl font-semibold mt-1 tabular-nums">{{ kpis.arpa.valor|pesos }}</p></div>
+    <div class="p-4 sm:p-5"><p class="text-xs muted">Tasa de cobro</p><p class="text-xl font-semibold mt-1 tabular-nums">{% if kpis.tasa_cobro is not None %}{{ kpis.tasa_cobro|floatformat:"-1" }}%{% else %}—{% endif %}</p>
+        <p class="text-[11px] muted">cobrado / facturado</p></div>
+    <div class="p-4 sm:p-5 col-span-2 lg:col-span-1"><p class="text-xs muted">Vencido sin cobrar</p><p class="text-xl font-semibold mt-1 tabular-nums {% if kpis.vencido_count %}text-red-500{% endif %}">{{ kpis.vencido_monto|pesos }}</p>
+        <p class="text-[11px] muted">{{ kpis.vencido_count }} factura{{ kpis.vencido_count|pluralize }}</p></div>
+</div>
+
+<!-- Ingresos -->
+<div class="grid lg:grid-cols-3 gap-4">
+    <section class="card lg:col-span-2">
+        <header class="card-head"><div><h2 class="card-title">Ingresos</h2><p class="text-xs muted">Facturado y cobrado por mes</p></div>
+            <div class="flex items-center gap-3 text-xs muted"><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-brand-500/30 ring-1 ring-brand-500"></i>Facturado</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500"></i>Cobrado</span></div></header>
+        <div class="p-4 h-72"><canvas id="g-ingresos" aria-label="Facturado y cobrado por mes"></canvas></div>
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">MRR por sistema</h2><p class="text-xs muted">Suscripciones activas hoy</p></div></header>
+        <div class="p-4 h-72 relative">
+            {% if dist.mrr_servicio.data %}<canvas id="g-mrr-servicio"></canvas>
+            <div class="absolute inset-0 grid place-items-center pointer-events-none"><div class="text-center"><p class="text-[11px] muted">MRR</p><p class="text-lg font-semibold tabular-nums">{{ kpis.mrr.valor|pesos }}</p></div></div>
+            {% else %}<div class="vacio h-full">Sin suscripciones activas.</div>{% endif %}
+        </div>
+    </section>
+</div>
+
+<!-- Crecimiento -->
+<div class="grid lg:grid-cols-2 gap-4">
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Evolución del MRR</h2><p class="text-xs muted">Ingreso mensual recurrente al cierre de cada mes</p></div></header>
+        <div class="p-4 h-64"><canvas id="g-mrr"></canvas></div>
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Altas y bajas</h2><p class="text-xs muted">Suscripciones nuevas contra las que terminaron</p></div></header>
+        <div class="p-4 h-64"><canvas id="g-altas"></canvas></div>
+    </section>
+</div>
+
+<!-- Composición -->
+<div class="grid lg:grid-cols-3 gap-4">
+    <section class="card lg:col-span-2">
+        <header class="card-head"><div><h2 class="card-title">Suscripciones por plan</h2><p class="text-xs muted">Los 10 planes con más clientes activos</p></div></header>
+        <div class="p-4 h-72">{% if dist.planes.data %}<canvas id="g-planes"></canvas>{% else %}<div class="vacio h-full">Sin suscripciones activas.</div>{% endif %}</div>
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Por cobrar</h2><p class="text-xs muted">Facturas pendientes según vencimiento</p></div></header>
+        <div class="p-4 h-72">{% if dist.cartera.data|length and kpis.vencido_monto is not None %}<canvas id="g-cartera"></canvas>{% endif %}</div>
+    </section>
+</div>
+
+<!-- Soporte, cobros y clientes -->
+<div class="grid lg:grid-cols-3 gap-4">
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Soporte</h2><p class="text-xs muted">Tickets creados y resueltos</p></div></header>
+        <div class="grid grid-cols-3 text-center border-b border-slate-100 dark:border-white/[.06]">
+            <div class="py-3"><p class="text-lg font-semibold tabular-nums">{{ kpis.tickets_abiertos }}</p><p class="text-[11px] muted">abiertos</p></div>
+            <div class="py-3"><p class="text-lg font-semibold tabular-nums">{{ kpis.tickets_creados.valor }}</p><p class="text-[11px] muted">en el período</p></div>
+            <div class="py-3"><p class="text-lg font-semibold tabular-nums">{% if kpis.resolucion_horas is not None %}{% if kpis.resolucion_horas < 48 %}{{ kpis.resolucion_horas|floatformat:"-1" }} h{% else %}{% widthratio kpis.resolucion_horas 24 1 %} d{% endif %}{% else %}—{% endif %}</p><p class="text-[11px] muted">resolución media</p></div>
+        </div>
+        <div class="p-4 h-52"><canvas id="g-tickets"></canvas></div>
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Medios de cobro</h2><p class="text-xs muted">Monto cobrado en el período</p></div></header>
+        <div class="p-4 h-[19rem]">{% if dist.metodos.data %}<canvas id="g-metodos"></canvas>{% else %}<div class="vacio h-full">Sin cobros en el período.</div>{% endif %}</div>
+    </section>
+    <section class="card">
+        <header class="card-head"><div><h2 class="card-title">Mejores clientes</h2><p class="text-xs muted">Por monto cobrado en el período</p></div></header>
+        <ol class="p-2">
+            {% for c in top %}
+            <li><a href="{% url 'staff:cliente' c.cliente_id %}" class="block px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-white/[.03]">
+                <div class="flex items-center justify-between gap-3 text-[13px]"><span class="truncate font-medium">{{ forloop.counter }}. {{ c.nombre }}</span><span class="tabular-nums font-semibold">{{ c.total|pesos }}</span></div>
+                <div class="mt-1.5 h-1.5 rounded-full bg-slate-100 dark:bg-white/[.06] overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-brand-500 to-fuchsia-500" style="width: {{ c.porcentaje }}%"></div></div>
+            </a></li>
+            {% empty %}<li class="vacio">Sin cobros en el período.</li>{% endfor %}
+        </ol>
+    </section>
+</div>
+
+<!-- Tabla mensual -->
+<details class="card overflow-hidden group">
+    <summary class="card-head cursor-pointer list-none">
+        <div><h2 class="card-title">Detalle por mes</h2><p class="text-xs muted">Los mismos números de los gráficos, para copiar o exportar</p></div>
+        <svg class="w-4 h-4 muted transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>
+    </summary>
+    <div class="overflow-x-auto">
+        <table class="tbl">
+            <thead><tr><th>Mes</th><th class="!text-right">Facturado</th><th class="!text-right">Cobrado</th><th class="!text-right">MRR al cierre</th><th class="!text-right">Altas</th><th class="!text-right">Bajas</th><th class="!text-right">Clientes nuevos</th><th class="!text-right">Tickets</th></tr></thead>
+            <tbody>{% for f in tabla %}<tr class="tabular-nums">
+                <td class="font-medium">{{ f.mes }}</td><td class="text-right">{{ f.facturado|pesos }}</td><td class="text-right">{{ f.cobrado|pesos }}</td>
+                <td class="text-right">{{ f.mrr|pesos }}</td><td class="text-right text-emerald-600 dark:text-emerald-400">{{ f.altas }}</td>
+                <td class="text-right {% if f.bajas %}text-red-500{% endif %}">{{ f.bajas }}</td><td class="text-right">{{ f.nuevos }}</td><td class="text-right">{{ f.tickets }}</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</details>
+
+{{ series|json_script:"d-series" }}
+{{ dist|json_script:"d-dist" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    if (!window.Chart) return;
+    const S = leerJSON('d-series'), D = leerJSON('d-dist');
+    const brand = '#6d6af2', verde = '#10b981', rojo = '#ef4444', ambar = '#f59e0b';
+    const pesos = v => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+    const corto = v => Math.abs(v) >= 1e6 ? '$ ' + (v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M'
+                     : Math.abs(v) >= 1e3 ? '$ ' + (v / 1e3).toLocaleString('es-AR', { maximumFractionDigits: 0 }) + ' k' : '$ ' + v;
+    const grad = (ctx, color) => { const g = ctx.createLinearGradient(0, 0, 0, ctx.canvas.clientHeight || 260); g.addColorStop(0, color + '55'); g.addColorStop(1, color + '00'); return g; };
+    const ejes = (moneda) => ({
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } },
+        y: { beginAtZero: true, border: { display: false }, ticks: { callback: moneda ? corto : undefined, precision: 0, maxTicksLimit: 5 } },
+    });
+    const tooltipPesos = { callbacks: { label: c => `${c.dataset.label}: ${pesos(c.parsed.y ?? c.parsed)}` } };
+    const sinLeyenda = { legend: { display: false } };
+    const el = id => document.getElementById(id);
+
+    if (el('g-ingresos')) new Chart(el('g-ingresos'), {
+        data: { labels: S.labels, datasets: [
+            { type: 'bar', label: 'Facturado', data: S.facturado, backgroundColor: brand + '40', borderColor: brand, borderWidth: 1, borderRadius: 6, maxBarThickness: 32 },
+            { type: 'line', label: 'Cobrado', data: S.cobrado, borderColor: verde, backgroundColor: verde, pointRadius: 3, pointHoverRadius: 5, borderWidth: 2.5 },
+        ] },
+        options: { scales: ejes(true), plugins: { ...sinLeyenda, tooltip: tooltipPesos }, interaction: { mode: 'index', intersect: false } },
+    });
+    if (el('g-mrr-servicio')) new Chart(el('g-mrr-servicio'), {
+        type: 'doughnut',
+        data: { labels: D.mrr_servicio.labels, datasets: [{ data: D.mrr_servicio.data, backgroundColor: D.mrr_servicio.colores, borderWidth: 0, hoverOffset: 6 }] },
+        options: { cutout: '72%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.label}: ${pesos(c.parsed)}` } } } },
+    });
+    if (el('g-mrr')) new Chart(el('g-mrr'), {
+        type: 'line',
+        data: { labels: S.labels, datasets: [{ label: 'MRR', data: S.mrr, borderColor: brand, backgroundColor: c => grad(c.chart.ctx, brand), fill: true, pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5 }] },
+        options: { scales: ejes(true), plugins: { ...sinLeyenda, tooltip: tooltipPesos }, interaction: { mode: 'index', intersect: false } },
+    });
+    if (el('g-altas')) new Chart(el('g-altas'), {
+        type: 'bar',
+        data: { labels: S.labels, datasets: [
+            { label: 'Altas', data: S.altas, backgroundColor: verde, borderRadius: 5, maxBarThickness: 22 },
+            { label: 'Bajas', data: S.bajas, backgroundColor: rojo + 'cc', borderRadius: 5, maxBarThickness: 22 },
+        ] },
+        options: { scales: { ...ejes(false), x: { stacked: true, grid: { display: false } }, y: { stacked: true, border: { display: false }, ticks: { precision: 0, callback: v => Math.abs(v) } } },
+                   plugins: { legend: { position: 'top', align: 'end' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${Math.abs(c.parsed.y)}` } } } },
+    });
+    if (el('g-planes')) new Chart(el('g-planes'), {
+        type: 'bar',
+        data: { labels: D.planes.labels, datasets: [{ label: 'Clientes', data: D.planes.data, backgroundColor: PALETA.map(c => c + 'cc'), borderRadius: 6, maxBarThickness: 20 }] },
+        options: { indexAxis: 'y', scales: { x: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } }, y: { grid: { display: false } } }, plugins: sinLeyenda },
+    });
+    if (el('g-cartera')) new Chart(el('g-cartera'), {
+        type: 'doughnut',
+        data: { labels: D.cartera.labels, datasets: [{ data: D.cartera.data, backgroundColor: [verde, ambar, rojo], borderWidth: 0 }] },
+        options: { cutout: '68%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.label}: ${pesos(c.parsed)}` } } } },
+    });
+    if (el('g-tickets')) new Chart(el('g-tickets'), {
+        type: 'bar',
+        data: { labels: S.labels, datasets: [
+            { label: 'Creados', data: S.tickets_creados, backgroundColor: ambar + 'cc', borderRadius: 4, maxBarThickness: 14 },
+            { label: 'Resueltos', data: S.tickets_resueltos, backgroundColor: verde + 'cc', borderRadius: 4, maxBarThickness: 14 },
+        ] },
+        options: { scales: ejes(false), plugins: { legend: { position: 'top', align: 'end' } } },
+    });
+    if (el('g-metodos')) new Chart(el('g-metodos'), {
+        type: 'doughnut',
+        data: { labels: D.metodos.labels, datasets: [{ data: D.metodos.data, backgroundColor: ['#009ee3', brand, verde, ambar], borderWidth: 0 }] },
+        options: { cutout: '68%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.label}: ${pesos(c.parsed)}` } } } },
+    });
+})();
+</script>
+{% endblock %}

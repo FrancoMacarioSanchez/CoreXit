@@ -1,6 +1,8 @@
-<a href="{% url 'contenidos:editar' p.pk %}" class="pz{% if not p.editable %} fija{% endif %}{% if p.estado == 'publicada' %} publicada{% endif %}{% if p.atrasada and not p.automatica %} atrasada{% endif %}"
+<a href="{% url 'contenidos:editar' p.pk %}" class="pz{% if not p.editable %} fija{% endif %}{% if p.estado == 'publicada' %} publicada{% endif %}{% if p.atrasada and not p.automatica %} atrasada{% endif %}{% if grande %} grande{% endif %}"
    style="--c: {{ p.color }}" {% if p.editable %}draggable="true" data-id="{{ p.pk }}"{% endif %}
    title="{{ p.titulo }} · {{ p.sistema }} · {{ p.get_canal_display }} · {{ p.get_estado_display }}{% if p.automatica %} · sale sola en {{ p.publicacion.cuenta.etiqueta }}{% endif %}{% if p.error_publicacion %} · Error: {{ p.error_publicacion }}{% endif %}">
-    <b>{% if p.estado == 'publicada' %}✓ {% elif p.error_publicacion %}⚠ {% elif p.automatica %}⚡ {% endif %}{{ p.titulo }}</b>
-    <small>{% if p.fecha %}{{ p.fecha|time:"H:i" }} · {% endif %}{{ p.get_canal_display }}{% if mostrar_sistema %} · {{ p.sistema }}{% endif %}</small>
+    {% if p.fecha and not mostrar_sistema %}<small>{{ p.fecha|time:"H:i" }}</small>{% endif %}
+    <b>{{ p.titulo }}</b>
+    {% if p.estado == 'publicada' %}<span class="ic text-emerald-500" title="Publicada">✓</span>{% elif p.error_publicacion %}<span class="ic text-red-500" title="Instagram dio error">⚠</span>{% elif p.automatica %}<span class="ic text-amber-500" title="Sale sola">⚡</span>{% endif %}
+    {% if mostrar_sistema %}<small>{% if p.fecha %}{{ p.fecha|date:"d/m H:i" }} · {% endif %}{{ p.sistema }}</small>{% endif %}
 </a>

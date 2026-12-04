@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+{% load corex %}<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreX | Contratar {{ servicio.nombre }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% asset 'hub/app.css' %}">
 </head>
 <body class="bg-slate-950 text-white min-h-screen" style="font-family: Inter, system-ui, sans-serif">
 <main class="max-w-5xl mx-auto px-6 py-16">

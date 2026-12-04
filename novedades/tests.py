@@ -69,7 +69,7 @@ class VistasTests(Base):
         self.assertContains(r, 'Nueva facturación')          # destacada en el inicio
         r = self.client.get(reverse('novedades:feed'))
         self.assertContains(r, 'Nueva facturación')
-        self.assertContains(r, 'Client Hub')                  # usa el menú del portal
+        self.assertContains(r, 'Portal de clientes')                  # usa el menú del portal
         r = self.client.get(reverse('novedades:detalle', args=[n.pk]))
         self.assertContains(r, 'href="https://corex.com.ar"')
         self.assertTrue(Lectura.objects.filter(novedad=n, usuario=self.gym.user).exists())
@@ -86,7 +86,7 @@ class VistasTests(Base):
         self.client.force_login(self.empleado)
         r = self.client.get(reverse('novedades:feed'))
         self.assertContains(r, 'Reunión el lunes')
-        self.assertContains(r, 'Staff OS')
+        self.assertContains(r, 'Backoffice')
         self.assertNotContains(r, 'Nueva novedad')
         self.assertRedirects(self.client.get(reverse('novedades:nueva')), reverse('novedades:feed'))
         Group.objects.get(name='Administradores').user_set.add(self.empleado)

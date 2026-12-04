@@ -13,6 +13,7 @@ import json
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.core.cache import cache
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -48,11 +49,21 @@ def bases(request):
         error = f'{servicio.nombre} no tiene la API CoreX configurada (Panel dev → SaaS → Integración).'
     elif servicio:
         cliente = SaaSClient(servicio, usuario=request.user)
+        clave_cache = f'devpanel:dbtablas:{servicio.pk}:{tenant.pk if tenant else 0}'
         try:
             if tabla:
                 datos = cliente.db_filas(tabla, tenant=tenant, params=params)
+                # La lista de tablas del panel izquierdo: de la caché, o se pide (si falla, no importa)
+                tablas = cache.get(clave_cache)
+                if tablas is None:
+                    try:
+                        tablas = cliente.db_tablas(tenant=tenant).get('tablas') or []
+                        cache.set(clave_cache, tablas, 120)
+                    except IntegracionError:
+                        tablas = []
             else:
                 tablas = cliente.db_tablas(tenant=tenant).get('tablas') or []
+                cache.set(clave_cache, tablas, 120)
         except IntegracionError as e:
             if e.status_code == 404 and not tabla and 'apagada' not in str(e):
                 error = (f'{servicio.nombre} todavía no tiene la API de inspección. Actualizá su agente CoreX '
@@ -60,6 +71,7 @@ def bases(request):
             else:
                 error = str(e)
 
+    total_tablas = len(tablas or [])
     if tablas is not None:
         q = (request.GET.get('buscar') or '').strip().lower()
         if q:
@@ -83,7 +95,7 @@ def bases(request):
         'bases',
         servicios=servicios, servicio=servicio, tenants=tenants, tenant=tenant,
         tabla=tabla, tablas=tablas, datos=datos, paginas=paginas, params=params,
-        buscar=request.GET.get('buscar', ''),
+        buscar=request.GET.get('buscar', ''), total_tablas=total_tablas,
         puede_editar=request.user.is_superuser and bool(datos and datos.get('editable')),
         cambios=(CambioBase.objects.filter(servicio=servicio).select_related('usuario', 'tenant')[:15]
                  if servicio and request.user.is_superuser else []),

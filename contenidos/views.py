@@ -22,6 +22,7 @@ from .models import Pieza
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre',
          'noviembre', 'diciembre']
 DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 HORA_POR_DEFECTO = time(10, 0)
 
 
@@ -75,8 +76,11 @@ def calendario(request):
     anterior = (primero - timedelta(days=1)).replace(day=1)
     siguiente = (primero + timedelta(days=32)).replace(day=1)
     mes_piezas = [p for p in piezas if p.fecha and timezone.localdate(p.fecha).month == primero.month]
+    vista = 'agenda' if request.GET.get('vista') == 'agenda' else 'mes'
+    agenda = [{'fecha': d, 'hoy': d == hoy, 'pasado': d < hoy, 'piezas': por_dia[d]}
+              for d in sorted(por_dia) if d.month == primero.month]
     return render(request, 'contenidos/calendario.html', {
-        **ctx,
+        **ctx, 'vista': vista, 'agenda': agenda, 'dias_largos': DIAS_LARGOS,
         'semanas': [[{'fecha': d, 'piezas': por_dia.get(d, []), 'otro_mes': d.month != primero.month, 'hoy': d == hoy,
                       'pasado': d < hoy} for d in semana] for semana in semanas],
         'dias': DIAS, 'titulo_mes': f'{MESES[primero.month - 1].capitalize()} {primero.year}',

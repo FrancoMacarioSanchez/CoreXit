@@ -1,11 +1,11 @@
-{% load static %}<!DOCTYPE html>
+{% load corex static %}<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>{% block titulo %}Seguridad{% endblock %} · CoreX</title>
 <link rel="icon" href="{% static 'landing/logo.png' %}">
-<script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% asset 'hub/app.css' %}">
 {% block head %}{% endblock %}
 <style>
   body{background:#030303;color:#ededed;font-family:'Inter',system-ui,sans-serif;

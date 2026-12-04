@@ -1,0 +1,12 @@
+{% load corex %}
+<div class="card card-pad">
+    <div class="flex items-start justify-between gap-2">
+        <p class="text-[13px] font-medium muted">{{ titulo }}</p>
+        {% if k.variacion is not None %}
+        <span class="badge {% if k.tendencia == 'buena' %}badge-ok{% elif k.tendencia == 'mala' %}badge-bad{% else %}badge-mute{% endif %}" title="Contra el período anterior">
+            {% if k.variacion > 0 %}↑{% elif k.variacion < 0 %}↓{% endif %} {{ k.variacion|floatformat:"-1" }}%</span>
+        {% endif %}
+    </div>
+    <p class="kpi-valor">{% if k.formato == 'pesos' %}{{ k.valor|pesos }}{% else %}{{ k.valor }}{% endif %}</p>
+    <p class="text-xs muted mt-2">{% if sub %}{{ sub }}{% elif k.anterior is not None %}Antes: {% if k.formato == 'pesos' %}{{ k.anterior|pesos }}{% else %}{{ k.anterior }}{% endif %}{% endif %}</p>
+</div>

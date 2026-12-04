@@ -8,74 +8,109 @@
 {% with extra="mes="|add:mes_actual %}{% include "contenidos/_nav.html" with activa="calendario" %}{% endwith %}
 {% csrf_token %}
 
-<div class="grid xl:grid-cols-[1fr_18rem] gap-6 items-start">
+<div class="grid xl:grid-cols-[minmax(0,1fr)_17rem] gap-6 items-start">
     <section class="card overflow-hidden">
-        <header class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-slate-200 dark:border-slate-800">
-            <div class="flex items-center gap-2">
-                <a class="btn btn-ghost btn-sm" href="?mes={{ anterior }}{% if filtro %}&s={{ filtro }}{% endif %}" aria-label="Mes anterior">‹</a>
-                <h2 class="text-lg font-bold min-w-[10rem] text-center">{{ titulo_mes }}</h2>
-                <a class="btn btn-ghost btn-sm" href="?mes={{ siguiente }}{% if filtro %}&s={{ filtro }}{% endif %}" aria-label="Mes siguiente">›</a>
-                {% if not es_mes_hoy %}<a class="btn btn-ghost btn-sm" href="?{% if filtro %}s={{ filtro }}{% endif %}">Hoy</a>{% endif %}
+        <header class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
+            <div class="flex items-center gap-1.5">
+                <h2 class="text-[17px] font-semibold tracking-tight min-w-[9.5rem]">{{ titulo_mes }}</h2>
+                <a class="btn-icono !w-8 !h-8" href="?mes={{ anterior }}{% if filtro %}&s={{ filtro }}{% endif %}{% if vista == 'agenda' %}&vista=agenda{% endif %}" aria-label="Mes anterior">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M15 19l-7-7 7-7"/></svg></a>
+                <a class="btn-icono !w-8 !h-8" href="?mes={{ siguiente }}{% if filtro %}&s={{ filtro }}{% endif %}{% if vista == 'agenda' %}&vista=agenda{% endif %}" aria-label="Mes siguiente">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M9 5l7 7-7 7"/></svg></a>
+                {% if not es_mes_hoy %}<a class="btn btn-ghost btn-sm ml-1" href="?{% if filtro %}s={{ filtro }}{% endif %}{% if vista == 'agenda' %}&vista=agenda{% endif %}">Hoy</a>{% endif %}
             </div>
-            <div class="flex flex-wrap gap-2 text-xs">
-                <span class="badge badge-mute">{{ resumen.total }} pieza{{ resumen.total|pluralize }}</span>
-                {% if resumen.automaticas %}<span class="badge badge-info">⚡ {{ resumen.automaticas }} sale{{ resumen.automaticas|pluralize:"n" }} sola{{ resumen.automaticas|pluralize }}</span>{% endif %}
-                {% if resumen.publicadas %}<span class="badge badge-ok">✓ {{ resumen.publicadas }} publicada{{ resumen.publicadas|pluralize }}</span>{% endif %}
-                {% if resumen.atrasadas %}<span class="badge badge-warn">{{ resumen.atrasadas }} atrasada{{ resumen.atrasadas|pluralize }}</span>{% endif %}
+            <div class="flex items-center gap-3">
+                <p class="hidden md:block text-xs muted">
+                    {{ resumen.total }} pieza{{ resumen.total|pluralize }}{% if resumen.automaticas %} · {{ resumen.automaticas }} sale{{ resumen.automaticas|pluralize:"n" }} sola{{ resumen.automaticas|pluralize }}{% endif %}{% if resumen.publicadas %} · {{ resumen.publicadas }} publicada{{ resumen.publicadas|pluralize }}{% endif %}{% if resumen.atrasadas %} · <span class="text-amber-600 dark:text-amber-400 font-medium">{{ resumen.atrasadas }} atrasada{{ resumen.atrasadas|pluralize }}</span>{% endif %}
+                </p>
+                <div class="segmento">
+                    <a href="?mes={{ mes_actual }}{% if filtro %}&s={{ filtro }}{% endif %}" class="{% if vista == 'mes' %}on{% endif %}">Mes</a>
+                    <a href="?mes={{ mes_actual }}&vista=agenda{% if filtro %}&s={{ filtro }}{% endif %}" class="{% if vista == 'agenda' %}on{% endif %}">Agenda</a>
+                </div>
             </div>
         </header>
+
+        {% if vista == 'mes' %}
         <div class="overflow-x-auto">
             <div class="min-w-[760px]">
-                <div class="grid grid-cols-7 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/60 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800">
-                    {% for d in dias %}<div class="px-3 py-2">{{ d }}</div>{% endfor %}
-                </div>
-                {% for semana in semanas %}
-                <div class="grid grid-cols-7 border-b last:border-b-0 border-slate-100 dark:border-slate-800/70">
-                    {% for dia in semana %}
-                    <div class="dia p-1.5 border-r last:border-r-0 border-slate-100 dark:border-slate-800/70 flex flex-col gap-1{% if dia.otro_mes %} bg-slate-50/70 dark:bg-slate-900/30{% endif %}"
-                         data-fecha="{{ dia.fecha|date:'Y-m-d' }}">
-                        <div class="flex items-center justify-between px-1">
-                            <span class="text-xs font-semibold {% if dia.hoy %}w-6 h-6 rounded-full bg-indigo-600 text-white grid place-items-center{% elif dia.otro_mes %}text-slate-300 dark:text-slate-600{% else %}text-slate-500{% endif %}">{{ dia.fecha.day }}</span>
-                            {% if not dia.pasado %}<a class="mas text-slate-400 hover:text-indigo-500 text-base leading-none px-1" href="{% url 'contenidos:nueva' %}?fecha={{ dia.fecha|date:'Y-m-d' }}{% if filtro %}&s={{ filtro }}{% endif %}" title="Nueva pieza para este día">+</a>{% endif %}
+                <div class="cal">{% for d in dias %}<div class="cal-cab">{{ d }}</div>{% endfor %}</div>
+                <div class="cal">
+                {% for semana in semanas %}{% for dia in semana %}
+                    <div class="dia{% if dia.otro_mes %} otro{% endif %}{% if dia.hoy %} hoy{% endif %}{% if forloop.counter > 5 %} finde{% endif %}" data-fecha="{{ dia.fecha|date:'Y-m-d' }}">
+                        <div class="lista-dia flex flex-col gap-[3px]">
+                            <div class="flex items-center justify-between">
+                                <span class="num">{{ dia.fecha.day }}</span>
+                                {% if not dia.pasado %}<a class="mas" href="{% url 'contenidos:nueva' %}?fecha={{ dia.fecha|date:'Y-m-d' }}{% if filtro %}&s={{ filtro }}{% endif %}" title="Nueva pieza para el {{ dia.fecha|date:'d/m' }}">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" d="M12 5v14m7-7H5"/></svg></a>{% endif %}
+                            </div>
+                            {% for p in dia.piezas %}
+                                {% if forloop.counter > 3 %}<div class="extra flex-col">{% include "contenidos/_chip.html" with mostrar_sistema=False %}</div>
+                                {% else %}{% include "contenidos/_chip.html" with mostrar_sistema=False %}{% endif %}
+                                {% if forloop.last and forloop.counter > 3 %}<button type="button" class="ver-mas" data-ver-mas>+{{ forloop.counter|add:"-3" }} más</button>{% endif %}
+                            {% endfor %}
                         </div>
-                        {% for p in dia.piezas %}{% include "contenidos/_chip.html" with mostrar_sistema=False %}{% endfor %}
                     </div>
-                    {% endfor %}
+                {% endfor %}{% endfor %}
                 </div>
-                {% endfor %}
             </div>
         </div>
+        {% else %}
+        <div class="border-t border-slate-100 dark:border-white/[.06]">
+            {% for d in agenda %}
+            <div class="dia-agenda grid grid-cols-[4.5rem_minmax(0,1fr)] gap-4 px-4 sm:px-5 py-4 border-b last:border-b-0 border-slate-100 dark:border-white/[.05]{% if d.pasado %} opacity-70{% endif %}">
+                <div class="text-center">
+                    <p class="text-[11px] uppercase tracking-wider {% if d.hoy %}text-brand-500 font-semibold{% else %}muted{% endif %}">{{ d.fecha|date:"D" }}</p>
+                    <p class="text-2xl font-semibold tracking-tight {% if d.hoy %}text-brand-500{% endif %}">{{ d.fecha.day }}</p>
+                </div>
+                <div class="dia dia-lista" data-fecha="{{ d.fecha|date:'Y-m-d' }}">
+                    {% for p in d.piezas %}{% include "contenidos/_chip.html" with mostrar_sistema=True grande=True %}{% endfor %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="vacio">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <p class="font-medium text-slate-700 dark:text-slate-200">Nada agendado en {{ titulo_mes|lower }}</p>
+                <p>Arrastrá ideas al calendario o creá una pieza nueva.</p>
+                <a href="{% url 'contenidos:nueva' %}{% if filtro %}?s={{ filtro }}{% endif %}" class="btn btn-primary btn-sm mt-2">Nueva pieza</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
     </section>
 
-    <aside class="space-y-4">
-        <form method="post" action="{% url 'contenidos:tablero' %}" class="card card-pad space-y-3 campo">
+    <aside class="card overflow-hidden xl:sticky xl:top-4">
+        <form method="post" action="{% url 'contenidos:tablero' %}" class="p-4 space-y-2.5 campo border-b border-slate-100 dark:border-white/[.06]">
             {% csrf_token %}
             <input type="hidden" name="volver" value="{{ request.get_full_path }}">
-            <h3 class="card-title">Anotar una idea</h3>
+            <p class="seccion-titulo">Anotar una idea</p>
             {{ idea_form.titulo }}
             <div class="grid grid-cols-2 gap-2">{{ idea_form.servicio }}{{ idea_form.canal }}</div>
             {{ idea_form.formato.as_hidden }}
-            <button class="btn btn-primary btn-sm w-full">Guardar idea</button>
+            <button class="btn btn-ghost btn-sm w-full">Guardar idea</button>
         </form>
 
-        <section class="card card-pad zona" data-fecha="">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="card-title">Sin fecha</h3>
+        <section class="zona p-4" data-fecha="">
+            <div class="flex items-center justify-between mb-1">
+                <p class="seccion-titulo">Sin fecha</p>
                 <span class="badge badge-mute">{{ total_sin_fecha }}</span>
             </div>
-            <p class="text-xs muted mb-3">Arrastrá una pieza a un día para agendarla, o desde el calendario hasta acá para sacarle la fecha.</p>
-            <div class="flex flex-col gap-1.5">
+            <p class="text-xs muted mb-3">Arrastralas a un día para agendarlas.</p>
+            <div class="flex flex-col gap-1.5 max-h-[45vh] overflow-y-auto -mx-1 px-1">
                 {% for p in sin_fecha %}{% include "contenidos/_chip.html" with mostrar_sistema=True %}
-                {% empty %}<p class="text-sm muted text-center py-4">Nada pendiente de agendar.</p>{% endfor %}
-                {% if total_sin_fecha > sin_fecha|length %}<a class="text-xs link text-center mt-1" href="{% url 'contenidos:tablero' %}{% if filtro %}?s={{ filtro }}{% endif %}">Ver todas en el tablero</a>{% endif %}
+                {% empty %}<p class="text-sm muted text-center py-6">Nada pendiente de agendar 🎉</p>{% endfor %}
             </div>
+            {% if total_sin_fecha > sin_fecha|length %}<a class="block text-xs link text-center mt-3" href="{% url 'contenidos:tablero' %}{% if filtro %}?s={{ filtro }}{% endif %}">Ver todas en el tablero</a>{% endif %}
         </section>
 
-        <div class="card card-pad text-xs muted space-y-1.5">
-            <p><b>⚡ Sale sola:</b> programada en una cuenta de Instagram; se publica en su horario.</p>
-            <p><b>Sin ⚡:</b> el día que toca, el responsable recibe un aviso para publicarla a mano.</p>
-            <p><b>✓</b> publicada · <b>⚠</b> Instagram dio error · borde naranja: atrasada.</p>
-        </div>
+        <details class="px-4 py-3 border-t border-slate-100 dark:border-white/[.06] text-xs muted">
+            <summary class="font-medium text-slate-600 dark:text-slate-300">¿Qué significan los íconos?</summary>
+            <ul class="mt-2 space-y-1.5">
+                <li><span class="text-amber-500">⚡</span> Sale sola: programada en una cuenta de Instagram.</li>
+                <li>Sin ⚡: el responsable recibe un aviso para publicarla a mano.</li>
+                <li><span class="text-emerald-500">✓</span> Publicada · <span class="text-red-500">⚠</span> Instagram dio error.</li>
+                <li><span class="inline-block w-3 h-3 rounded ring-1 ring-amber-500 align-middle"></span> Borde naranja: atrasada.</li>
+            </ul>
+        </details>
     </aside>
 </div>
 {% endblock %}
@@ -84,6 +119,13 @@
 {% include "contenidos/_dnd.html" %}
 <script>
 (function () {
+    // "+N más": abre el día encima de la grilla; click afuera lo cierra
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ver-mas]');
+        document.querySelectorAll('.dia.abierto').forEach((d) => { if (!b || d !== b.closest('.dia')) d.classList.remove('abierto'); });
+        if (b) { const d = b.closest('.dia'); const ab = d.classList.toggle('abierto'); b.textContent = ab ? 'Mostrar menos' : b.dataset.txt || b.textContent; }
+    });
+    document.querySelectorAll('[data-ver-mas]').forEach((b) => b.dataset.txt = b.textContent);
     let arrastrada = null;
     document.addEventListener('dragstart', (e) => {
         const el = e.target.closest('.pz[data-id]');
@@ -100,7 +142,7 @@
         zona.addEventListener('drop', async (e) => {
             e.preventDefault(); zona.classList.remove('sobre');
             const el = arrastrada; if (!el) return;
-            const destino = zona.classList.contains('zona') ? zona.querySelector('.flex-col') : zona;
+            const destino = zona.classList.contains('zona') ? zona.querySelector('.flex-col') : (zona.querySelector('.lista-dia') || zona);
             const origen = el.parentNode, antes = el.nextSibling;
             destino.appendChild(el);   // se ve el cambio al instante; si el servidor lo rechaza, vuelve
             const r = await planPost(`{% url 'contenidos:mover' 0 %}`.replace('/0/', `/${el.dataset.id}/`), { fecha: zona.dataset.fecha || null });

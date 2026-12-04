@@ -1,145 +1,216 @@
 {% extends "devpanel/base.html" %}
-{% block title %}Bases de datos | Dev Console{% endblock %}
-{% block header_title %}Bases de datos de los SaaS{% endblock %}
+{% block title %}Bases de datos | Desarrolladores{% endblock %}
+{% block breadcrumb %}Desarrolladores{% if servicio %} › {{ servicio.nombre }}{% if tenant %} › {{ tenant.nombre }}{% endif %}{% endif %}{% endblock %}
+{% block header_title %}Explorar bases{% endblock %}
+
+{% block extra_head %}
+<style>
+    .db-celda { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .db-nulo { font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 1px 6px; border-radius: 5px; background: rgb(148 163 184 / .12); color: rgb(148 163 184); }
+    .db-tabla-item[aria-current="true"] { background: rgb(109 106 242 / .1); color: rgb(91 84 232); }
+    .dark .db-tabla-item[aria-current="true"] { color: #c7c6ff; background: rgb(109 106 242 / .18); }
+    .db-tbl td { font-family: var(--font-mono); font-size: 12px; }
+    .db-tbl td.db-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .db-tbl tbody tr:nth-child(even) { background: rgb(148 163 184 / .035); }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="card card-pad">
-    <form method="get" class="flex flex-wrap items-end gap-3">
-        <div>
-            <label class="label">SaaS</label>
-            <select name="servicio" class="input !w-auto" onchange="this.form.tenant && (this.form.tenant.value=''); this.form.submit()">
-                <option value="">Elegí un SaaS</option>
-                {% for s in servicios %}<option value="{{ s.id }}" {% if servicio and servicio.id == s.id %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}
-            </select>
-        </div>
-        {% if servicio %}
-        <div>
-            <label class="label">Alcance</label>
-            <select name="tenant" class="input !w-auto" onchange="this.form.submit()">
-                <option value="">General (tablas compartidas)</option>
-                {% for t in tenants %}<option value="{{ t.id }}" {% if tenant and tenant.id == t.id %}selected{% endif %}>{{ t.nombre }} · {{ t.schema_name }}</option>{% endfor %}
-            </select>
+<div class="grid lg:grid-cols-[17rem_minmax(0,1fr)] gap-5 items-start">
+
+    <!-- ============ Panel izquierdo: origen y tablas ============ -->
+    <aside class="card overflow-hidden lg:sticky lg:top-4">
+        <form method="get" class="p-4 space-y-3 border-b border-slate-100 dark:border-white/[.06]">
+            <div>
+                <label class="label" for="db-servicio">Sistema</label>
+                <select id="db-servicio" name="servicio" class="input" onchange="this.form.tenant && (this.form.tenant.value=''); this.form.submit()">
+                    <option value="">Elegí un SaaS…</option>
+                    {% for s in servicios %}<option value="{{ s.id }}" {% if servicio and servicio.id == s.id %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            {% if servicio %}
+            <div>
+                <label class="label" for="db-tenant">Alcance</label>
+                <select id="db-tenant" name="tenant" class="input" onchange="this.form.submit()">
+                    <option value="">General · tablas compartidas</option>
+                    {% for t in tenants %}<option value="{{ t.id }}" {% if tenant and tenant.id == t.id %}selected{% endif %}>{{ t.nombre }} · {{ t.schema_name }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </form>
+
+        {% if servicio and tablas is not None %}
+        <div class="p-3">
+            <div class="relative mb-2">
+                <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                <input type="search" id="db-filtro" class="input !h-9 !py-1.5 !pl-9 text-[13px]" placeholder="Filtrar {{ total_tablas }} tablas" value="{{ buscar }}" autocomplete="off">
+            </div>
+            <nav class="max-h-[calc(100dvh-20rem)] overflow-y-auto -mx-1 px-1 space-y-3" id="db-tablas">
+                {% for app, lista in tablas %}
+                <div data-app>
+                    <p class="px-2 py-1 text-[11px] font-semibold uppercase tracking-[.08em] text-slate-400">{{ app }}</p>
+                    {% for t in lista %}
+                    <a href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ t.tabla }}" data-buscar="{{ t.tabla }} {{ t.nombre|lower }} {{ t.db_table }}"
+                       class="db-tabla-item flex items-center justify-between gap-2 h-8 px-2 rounded-lg text-[13px] hover:bg-slate-100 dark:hover:bg-white/[.05]" {% if datos and datos.tabla == t.tabla %}aria-current="true"{% endif %}>
+                        <span class="truncate">{{ t.nombre|capfirst }}</span>
+                        {% if t.error %}<span class="badge badge-bad !h-5" title="{{ t.error }}">error</span>{% elif t.filas is not None %}<span class="text-[11px] tabular-nums text-slate-400">{{ t.filas }}</span>{% endif %}
+                    </a>
+                    {% endfor %}
+                </div>
+                {% empty %}
+                <p class="px-2 py-6 text-center text-xs muted">{% if buscar %}Ninguna tabla coincide.{% else %}El SaaS no devolvió tablas.{% endif %}</p>
+                {% endfor %}
+            </nav>
         </div>
         {% endif %}
-        <p class="text-xs muted grow">Solo lectura. Contraseñas, tokens, claves y certificados llegan ocultos desde el SaaS.
-            Cada consulta queda registrada en el <a class="link" href="{% url 'devpanel:eventos' %}">log de integración</a> con tu usuario, sin el contenido.</p>
-    </form>
-</div>
+        <p class="px-4 py-3 text-[11px] muted border-t border-slate-100 dark:border-white/[.06]">
+            🔒 Solo lectura{% if puede_editar %} (edición habilitada para superusuarios){% endif %}. Contraseñas, tokens y claves llegan ocultos. Cada consulta queda en el <a class="link" href="{% url 'devpanel:eventos' %}">log de integración</a>.
+        </p>
+    </aside>
 
-{% if servicio and datos %}
-{# ------------------------------------------------------------------ filas de una tabla #}
-<div class="card overflow-hidden">
-    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <a class="link text-sm" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}">← Tablas</a>
-            <h3 class="card-title mt-1">{{ datos.nombre|capfirst }} <span class="text-xs muted font-mono">{{ datos.tabla }} · {{ datos.db_table }}</span></h3>
-            <p class="text-xs muted">{{ datos.total }} fila{{ datos.total|pluralize }}{% if tenant %} de {{ tenant.nombre }}{% endif %}{% if datos.q %} que coinciden con «{{ datos.q }}»{% endif %}
-                {% if datos.editable %}· <span class="text-amber-500">edición habilitada en este SaaS</span>{% endif %}</p>
-        </div>
-        {% if puede_editar %}<a class="btn btn-primary btn-sm" href="{% url 'devpanel:bases_nueva' %}?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}">+ Nueva fila</a>{% endif %}
-        <form method="get" class="flex gap-2">
-            <input type="hidden" name="servicio" value="{{ servicio.id }}">{% if tenant %}<input type="hidden" name="tenant" value="{{ tenant.id }}">{% endif %}
-            <input type="hidden" name="tabla" value="{{ datos.tabla }}"><input type="hidden" name="orden" value="{{ datos.orden }}">
-            <input type="search" name="q" value="{{ datos.q }}" class="input !w-64" placeholder="Buscar en textos o por id">
-            <button class="btn btn-ghost">Buscar</button>
-        </form>
-    </div>
-    <div class="overflow-x-auto">
-    <table class="tbl text-xs">
-        <thead><tr>
-            {% for c in datos.columnas %}
-            <th class="whitespace-nowrap" title="{{ c.etiqueta }} · {{ c.tipo }}{% if c.relacion %} → {{ c.relacion }}{% endif %}">
-                {% if c.oculto %}{{ c.nombre }} 🔒{% else %}
-                <a class="hover:underline" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&q={{ datos.q|urlencode }}&orden={% if datos.orden == c.nombre %}-{% endif %}{{ c.nombre }}">{{ c.nombre }}{% if datos.orden == c.nombre %} ↑{% elif datos.orden|slice:"1:" == c.nombre %} ↓{% endif %}</a>{% endif %}
-            </th>
-            {% endfor %}
-        </tr></thead>
-        <tbody>
-        {% for fila in datos.celdas %}
-            <tr>{% for celda in fila %}
-                <td class="whitespace-nowrap max-w-xs truncate {% if celda.col.pk %}font-semibold{% endif %}" title="{{ celda.valor|default_if_none:'' }}">
-                    {% if celda.col.pk %}<a class="link" href="{% url 'devpanel:bases_fila' %}?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&pk={{ celda.valor|urlencode }}">{{ celda.valor }}</a>
-                    {% elif celda.valor is None %}<span class="muted">—</span>
-                    {% elif celda.col.oculto %}<span class="muted">oculto</span>
-                    {% elif celda.col.relacion %}<a class="link" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ celda.col.relacion }}&q={{ celda.valor }}">{{ celda.valor }}</a>
-                    {% elif celda.valor is True %}✓{% elif celda.valor is False %}<span class="muted">✗</span>
-                    {% else %}{{ celda.valor }}{% endif %}
-                </td>
-            {% endfor %}</tr>
-        {% empty %}
-            <tr><td colspan="{{ datos.columnas|length }}" class="text-center muted py-10">Sin filas.</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    </div>
-    {% if datos.paginas > 1 %}
-    <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-1 text-sm">
-        <span class="muted mr-2">Página {{ datos.pagina }} de {{ datos.paginas }}</span>
-        {% for p in paginas %}
-            {% if p == datos.pagina %}<span class="btn btn-primary btn-sm">{{ p }}</span>
-            {% else %}<a class="btn btn-ghost btn-sm" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&q={{ datos.q|urlencode }}&orden={{ datos.orden }}&pagina={{ p }}">{{ p }}</a>{% endif %}
-        {% endfor %}
-    </div>
+    <!-- ============ Panel derecho ============ -->
+    <div class="min-w-0 space-y-5">
+    {% if servicio and datos %}
+        <section class="card overflow-hidden">
+            <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 dark:border-white/[.06]">
+                <div class="min-w-0">
+                    <h2 class="text-[17px] font-semibold tracking-tight flex items-center gap-2">
+                        <svg class="w-5 h-5 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        {{ datos.nombre|capfirst }}
+                    </h2>
+                    <p class="text-xs muted mt-0.5"><span class="font-mono">{{ datos.db_table }}</span> · {{ datos.total }} fila{{ datos.total|pluralize }}{% if tenant %} de {{ tenant.nombre }}{% endif %}{% if datos.q %} que coinciden con «{{ datos.q }}»{% endif %}
+                        {% if datos.editable %} · <span class="text-amber-600 dark:text-amber-400">edición habilitada</span>{% endif %}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <form method="get" class="relative">
+                        <input type="hidden" name="servicio" value="{{ servicio.id }}">{% if tenant %}<input type="hidden" name="tenant" value="{{ tenant.id }}">{% endif %}
+                        <input type="hidden" name="tabla" value="{{ datos.tabla }}"><input type="hidden" name="orden" value="{{ datos.orden }}">
+                        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                        <input type="search" name="q" value="{{ datos.q }}" class="input !h-9 !py-1.5 !pl-9 !w-60 text-[13px]" placeholder="Buscar en textos o por id">
+                    </form>
+                    {% if puede_editar %}<a class="btn btn-primary btn-sm !h-9" href="{% url 'devpanel:bases_nueva' %}?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}">+ Nueva fila</a>{% endif %}
+                </div>
+            </header>
+            <div class="overflow-auto max-h-[calc(100dvh-16rem)]">
+                <table class="tbl db-tbl">
+                    <thead><tr>
+                        {% for c in datos.columnas %}
+                        <th title="{{ c.etiqueta }} · {{ c.tipo }}{% if c.relacion %} → {{ c.relacion }}{% endif %}">
+                            {% if c.oculto %}<span class="inline-flex items-center gap-1">{{ c.nombre }} 🔒</span>{% else %}
+                            <a class="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&q={{ datos.q|urlencode }}&orden={% if datos.orden == c.nombre %}-{% endif %}{{ c.nombre }}">
+                                {% if c.pk %}<span class="text-amber-500" title="Clave primaria">🔑</span>{% elif c.relacion %}<span class="text-brand-500" title="Relación con {{ c.relacion }}">↗</span>{% endif %}{{ c.nombre }}
+                                {% if datos.orden == c.nombre %}<span class="text-brand-500">↑</span>{% elif datos.orden|slice:"1:" == c.nombre %}<span class="text-brand-500">↓</span>{% endif %}
+                                <span class="normal-case tracking-normal font-normal text-slate-400/80">{{ c.tipo|cut:"Field"|lower }}</span></a>{% endif %}
+                        </th>
+                        {% endfor %}
+                    </tr></thead>
+                    <tbody>
+                    {% for fila in datos.celdas %}
+                        <tr>{% for celda in fila %}
+                            <td class="db-celda {% if celda.col.tipo == 'IntegerField' or celda.col.tipo == 'DecimalField' or celda.col.tipo == 'FloatField' or celda.col.tipo == 'BigIntegerField' or celda.col.tipo == 'PositiveIntegerField' %}db-num{% endif %}" title="{{ celda.valor|default_if_none:'' }}">
+                                {% if celda.col.pk %}<a class="link" href="{% url 'devpanel:bases_fila' %}?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&pk={{ celda.valor|urlencode }}">{{ celda.valor }}</a>
+                                {% elif celda.valor is None %}<span class="db-nulo">NULL</span>
+                                {% elif celda.col.oculto %}<span class="db-nulo">oculto</span>
+                                {% elif celda.col.relacion %}<a class="link" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ celda.col.relacion }}&q={{ celda.valor }}">{{ celda.valor }}</a>
+                                {% elif celda.valor is True %}<span class="badge badge-ok !h-5">true</span>{% elif celda.valor is False %}<span class="badge badge-mute !h-5">false</span>
+                                {% elif celda.valor == "" %}<span class="text-slate-400">""</span>
+                                {% else %}{{ celda.valor }}{% endif %}
+                            </td>
+                        {% endfor %}</tr>
+                    {% empty %}
+                        <tr><td colspan="{{ datos.columnas|length }}" class="!font-sans"><div class="vacio !py-10">Sin filas{% if datos.q %} para «{{ datos.q }}»{% endif %}.</div></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if datos.paginas > 1 %}
+            <footer class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-100 dark:border-white/[.06] text-[13px]">
+                <span class="muted">Página {{ datos.pagina }} de {{ datos.paginas }}</span>
+                <div class="flex items-center gap-1">
+                {% for p in paginas %}
+                    {% if p == datos.pagina %}<span class="inline-grid place-items-center min-w-8 h-8 px-2 rounded-lg bg-brand-600 text-white font-semibold">{{ p }}</span>
+                    {% else %}<a class="inline-grid place-items-center min-w-8 h-8 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[.06]" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ datos.tabla }}&q={{ datos.q|urlencode }}&orden={{ datos.orden }}&pagina={{ p }}">{{ p }}</a>{% endif %}
+                {% endfor %}
+                </div>
+            </footer>
+            {% endif %}
+        </section>
+
+    {% elif servicio and tablas is not None %}
+        <section class="card card-pad">
+            <div class="flex items-start gap-4">
+                <span class="w-11 h-11 rounded-xl grid place-items-center text-white shrink-0" style="background: {{ servicio.color|default:'#6d6af2' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                </span>
+                <div>
+                    <h2 class="text-[17px] font-semibold tracking-tight">{{ servicio.nombre }} · {% if tenant %}{{ tenant.nombre }}{% else %}tablas compartidas{% endif %}</h2>
+                    <p class="text-sm muted mt-1">{{ total_tablas }} tabla{{ total_tablas|pluralize }}. Elegí una en el panel de la izquierda para ver sus filas.</p>
+                    <p class="text-xs muted mt-2">{% if tenant %}En los SaaS con schemas son las tablas del schema del tenant; en GestionAR y Rumbo, cada tabla filtrada por su vínculo con el comercio o la cuenta.{% else %}Tablas del schema public (o todas, en los SaaS sin schemas). Elegí un alcance para ver los datos de un cliente.{% endif %}</p>
+                </div>
+            </div>
+            {% if tablas %}
+            <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-2 mt-6">
+                {% for app, lista in tablas %}{% for t in lista %}{% if t.filas %}
+                <a href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ t.tabla }}" class="flex items-center justify-between gap-3 px-3.5 h-12 rounded-xl border border-slate-200 dark:border-white/[.07] hover:border-brand-500/50 hover:bg-brand-500/[.04] transition-colors">
+                    <span class="min-w-0"><span class="block text-[13px] font-medium truncate">{{ t.nombre|capfirst }}</span><span class="block text-[11px] muted font-mono truncate">{{ app }}</span></span>
+                    <span class="text-xs tabular-nums muted">{{ t.filas }}</span>
+                </a>
+                {% endif %}{% endfor %}{% endfor %}
+            </div>
+            <p class="text-[11px] muted mt-3">Se muestran las tablas con datos.</p>
+            {% endif %}
+        </section>
+
+    {% elif not servicio %}
+        <section class="card">
+            <div class="vacio !py-20">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+                <p class="text-base font-semibold text-slate-800 dark:text-slate-100">Explorá las bases de los SaaS</p>
+                <p class="max-w-sm">Elegí un sistema a la izquierda. Vas a ver sus tablas, con cuántas filas tiene cada una, y vas a poder buscar y ordenar los datos.</p>
+                <div class="flex flex-wrap justify-center gap-2 mt-3">
+                    {% for s in servicios %}<a href="?servicio={{ s.id }}" class="btn btn-ghost btn-sm"><span class="w-2 h-2 rounded-full" style="background: {{ s.color }}"></span>{{ s.nombre }}</a>{% endfor %}
+                </div>
+            </div>
+        </section>
     {% endif %}
-</div>
 
-{% elif servicio and tablas is not None %}
-{# ------------------------------------------------------------------ listado de tablas #}
-<div class="card overflow-hidden">
-    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <h3 class="card-title">{{ servicio.nombre }} · {% if tenant %}{{ tenant.nombre }} <span class="text-xs muted font-mono">{{ tenant.schema_name }}</span>{% else %}tablas compartidas{% endif %}</h3>
-        <form method="get" class="flex gap-2">
-            <input type="hidden" name="servicio" value="{{ servicio.id }}">{% if tenant %}<input type="hidden" name="tenant" value="{{ tenant.id }}">{% endif %}
-            <input type="search" name="buscar" value="{{ buscar }}" class="input !w-56" placeholder="Filtrar tablas">
-            <button class="btn btn-ghost">Filtrar</button>
-        </form>
-    </div>
-    <div class="overflow-x-auto">
-    <table class="tbl">
-        <thead><tr><th>Tabla</th><th>Modelo</th><th class="text-right">Filas</th></tr></thead>
-        <tbody>
-        {% for app, lista in tablas %}
-            <tr><td colspan="3" class="text-xs uppercase tracking-wide muted font-semibold bg-slate-50 dark:bg-slate-800/40">{{ app }}</td></tr>
-            {% for t in lista %}
-            <tr>
-                <td><a class="link font-semibold" href="?servicio={{ servicio.id }}{% if tenant %}&tenant={{ tenant.id }}{% endif %}&tabla={{ t.tabla }}">{{ t.nombre|capfirst }}</a>
-                    <span class="block text-xs muted font-mono">{{ t.db_table }}</span></td>
-                <td class="text-xs font-mono muted">{{ t.tabla }}</td>
-                <td class="text-right">{% if t.error %}<span class="badge badge-bad" title="{{ t.error }}">error</span>{% elif t.filas is None %}—{% else %}{{ t.filas }}{% endif %}</td>
-            </tr>
+    {% if cambios %}
+        <section class="card overflow-hidden">
+            <header class="card-head"><h3 class="card-title">Últimos cambios en {{ servicio.nombre }}</h3><span class="text-xs muted">Historial completo: admin → Cambios en las bases</span></header>
+            <ol class="divide-y divide-slate-100 dark:divide-white/[.05]">
+            {% for c in cambios %}
+                <li class="flex gap-3 px-5 py-3 text-[13px]">
+                    <span class="mt-1 w-2 h-2 rounded-full shrink-0 {% if c.accion == 'borrar' %}bg-red-500{% elif c.accion == 'editar' %}bg-amber-500{% else %}bg-emerald-500{% endif %}"></span>
+                    <div class="min-w-0 flex-1">
+                        <p><b class="font-semibold">{{ c.usuario.username|default:"—" }}</b> {{ c.get_accion_display|lower }} <span class="font-mono text-xs">{{ c.tabla }} #{{ c.pk_fila }}</span>{% if c.tenant %} <span class="muted">· {{ c.tenant.nombre }}</span>{% endif %}</p>
+                        {% if c.accion == 'editar' %}<div class="mt-1 space-y-0.5 text-xs">{% for k, v in c.cambios.items %}<p class="font-mono break-all"><span class="muted">{{ k }}:</span> <span class="text-red-500/80 line-through">{{ v.antes|default_if_none:"NULL" }}</span> → <span class="text-emerald-600 dark:text-emerald-400">{{ v.despues|default_if_none:"NULL" }}</span></p>{% endfor %}</div>
+                        {% elif c.accion == 'borrar' %}<p class="text-xs muted mt-0.5">{% for t, n in c.afectados.items %}{{ t }}: {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+                    </div>
+                    <time class="text-xs muted whitespace-nowrap">{{ c.creado|date:"d/m H:i" }}</time>
+                </li>
             {% endfor %}
-        {% empty %}
-            <tr><td colspan="3" class="text-center muted py-10">{% if buscar %}Ninguna tabla coincide.{% else %}El SaaS no devolvió tablas para este alcance.{% endif %}</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
+            </ol>
+        </section>
+    {% endif %}
     </div>
-    <p class="px-5 py-3 text-xs muted">{% if tenant %}En los SaaS con schemas son las tablas del schema del tenant; en GestionAR y Rumbo, cada tabla filtrada por su vínculo con el comercio o la cuenta.{% else %}Tablas del schema public (o todas, en los SaaS sin schemas).{% endif %}</p>
 </div>
+{% endblock %}
 
-{% endif %}
-
-{% if cambios %}
-<div class="card overflow-hidden">
-    <div class="p-5 border-b border-slate-200 dark:border-slate-800"><h3 class="card-title">Últimos cambios en {{ servicio.nombre }}</h3></div>
-    <div class="overflow-x-auto">
-    <table class="tbl text-sm">
-        <thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Detalle</th></tr></thead>
-        <tbody>{% for c in cambios %}<tr>
-            <td class="whitespace-nowrap text-xs">{{ c.creado|date:"d/m/Y H:i" }}</td>
-            <td class="text-xs">{{ c.usuario.username|default:"—" }}</td>
-            <td>{{ c.get_accion_display }} <span class="font-mono">{{ c.tabla }} #{{ c.pk_fila }}</span>{% if c.tenant %}<span class="block text-xs muted">{{ c.tenant.nombre }}</span>{% endif %}</td>
-            <td class="text-xs break-all">{% if c.accion == 'editar' %}{% for k, v in c.cambios.items %}<span class="block"><span class="font-mono">{{ k }}</span>: <span class="muted line-through">{{ v.antes|default_if_none:"—" }}</span> → {{ v.despues|default_if_none:"—" }}</span>{% endfor %}
-                {% elif c.accion == 'borrar' %}{% for t, n in c.afectados.items %}{{ t }}: {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}
-                {% else %}creada{% endif %}</td>
-        </tr>{% endfor %}</tbody>
-    </table>
-    </div>
-    <p class="px-5 py-3 text-xs muted">Historial completo en el admin → Cambios en las bases.</p>
-</div>
-{% endif %}
-
-{% if not servicio %}
-<div class="card card-pad text-center muted py-12">Elegí un SaaS para ver sus tablas.</div>
-{% endif %}
+{% block extra_js %}
+<script>
+    // Filtro instantáneo de tablas (sin recargar)
+    (function () {
+        const f = document.getElementById('db-filtro'); if (!f) return;
+        const aplicar = () => {
+            const q = f.value.toLowerCase().trim();
+            document.querySelectorAll('#db-tablas [data-app]').forEach(g => {
+                let visibles = 0;
+                g.querySelectorAll('[data-buscar]').forEach(a => { const ok = !q || a.dataset.buscar.includes(q); a.style.display = ok ? '' : 'none'; visibles += ok; });
+                g.style.display = visibles ? '' : 'none';
+            });
+        };
+        f.addEventListener('input', aplicar); aplicar();
+        document.querySelector('.db-tabla-item[aria-current="true"]')?.scrollIntoView({ block: 'center' });
+    })();
+</script>
 {% endblock %}
