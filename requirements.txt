@@ -5,3 +5,5 @@ sqlparse==0.6.0
 tzdata==2026.4
 psutil>=6.0
 cryptography>=42
+Pillow>=11.0              # convierte PNG/WebP de Drive y de los agentes a JPG para Instagram
+pillow-heif>=0.20        # fotos HEIC de iPhone (opcional: sin esto, HEIC no se convierte)

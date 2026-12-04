@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static corex %}<!DOCTYPE html>
 <html lang="es" data-theme="dark">
 <head>
     <meta charset="UTF-8">
@@ -30,7 +30,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'landing/corex.css' %}">
+    <link rel="stylesheet" href="{% asset 'landing/corex.css' %}">
     <style>:root { {% block accent %}--a1: 34 211 238; --a2: 139 92 246; --a3: 59 130 246;{% endblock %} }</style>
     {% block extra_head %}{% endblock %}
     {% block ads %}
@@ -118,7 +118,7 @@
         </div>
     </footer>
 
-    <script src="{% static 'landing/corex.js' %}" defer></script>
+    <script src="{% asset 'landing/corex.js' %}" defer></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
