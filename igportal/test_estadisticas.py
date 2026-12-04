@@ -12,7 +12,7 @@ from .models import ConfiguracionInstagram, PublicacionInstagram
 MEDIOS = [
     {'id': 'R1', 'media_type': 'VIDEO', 'media_product_type': 'REELS', 'caption': 'Reel Rumbo',
      'timestamp': '2026-12-01T18:00:00+0000', 'thumbnail_url': 'https://x/1.jpg', 'permalink': 'https://ig/1'},
-    {'id': 'F1', 'media_type': 'IMAGE', 'media_product_type': 'FEED', 'caption': 'Foto',
+    {'id': 'F1', 'media_type': 'IMAGE', 'media_product_type': 'FEED', 'caption': 'Imagen feed QWZ',
      'timestamp': '2026-12-02T18:00:00+0000', 'media_url': 'https://x/2.jpg', 'permalink': 'https://ig/2'},
     {'id': 'R2', 'media_type': 'VIDEO', 'media_product_type': 'REELS', 'caption': 'Otro reel',
      'timestamp': '2026-12-03T18:00:00+0000', 'thumbnail_url': 'https://x/3.jpg', 'permalink': 'https://ig/3'},
@@ -120,7 +120,7 @@ class VistaEstadisticasTests(TestCase):
         self.assertContains(r, 'Otro reel')
         self.assertContains(r, 'Desde el Hub')
         self.assertContains(r, '11,2 s')            # tiempo medio del mejor reel
-        self.assertNotContains(r, 'Foto')           # por defecto solo videos
+        self.assertNotContains(r, 'Imagen feed QWZ')           # por defecto solo videos
 
     def test_cliente_no_entra(self):
         self.client.force_login(User.objects.create_user('cli', password='x'))

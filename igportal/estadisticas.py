@@ -39,10 +39,10 @@ def _fecha(valor):
     return parse_datetime(valor)
 
 
-def _metricas(cli, cuenta_pk, medio):
+def _metricas(cli, cuenta_pk, medio, refrescar=False):
     producto = 'REELS' if medio.get('media_product_type') == 'REELS' else 'FEED'
     clave = f'ig_ins_{cuenta_pk}_{medio["id"]}'
-    datos = cache.get(clave)
+    datos = None if refrescar else cache.get(clave)
     if datos is None:
         datos = cli.insights_medio(medio['id'], producto)
         reciente = medio['fecha'] and medio['fecha'] > timezone.now() - timedelta(days=2)
@@ -79,7 +79,7 @@ def _derivar(m, ins):
     return m
 
 
-def cargar(cli, config, solo_videos=True, cantidad=25):
+def cargar(cli, config, solo_videos=True, cantidad=25, refrescar=False):
     """Devuelve {'medios': [...], 'resumen': {...}, 'avisos': [...]}."""
     cantidad = max(1, min(int(cantidad), MAX_PUBLICACIONES))
     medios, avisos, cursor, paginas = [], [], None, 0
@@ -103,7 +103,7 @@ def cargar(cli, config, solo_videos=True, cantidad=25):
 
     def una(m):
         try:
-            return _derivar(m, _metricas(cli, config.pk, m)), None
+            return _derivar(m, _metricas(cli, config.pk, m, refrescar)), None
         except InstagramError as e:
             return _derivar(m, {}), str(e)
 
@@ -141,3 +141,20 @@ def resumir(medios):
             r['mejores'][clave] = mejor['id']
     r['top'] = max((m for m in medios if m.get('views') is not None), key=lambda m: m['views'], default=None)
     return r
+
+
+def ordenar(medios, orden):
+    """Ordena por una métrica (la mejor primero; las vacías al final). Cualquier otro valor: por fecha."""
+    for clave, _, mas_es_mejor in COLUMNAS:
+        if clave == orden:
+            con = [m for m in medios if m.get(clave) is not None]
+            sin = [m for m in medios if m.get(clave) is None]
+            return sorted(con, key=lambda m: m[clave], reverse=mas_es_mejor) + sin
+    return sorted(medios, key=lambda m: m.get('timestamp') or '', reverse=True)
+
+
+def grafico(medios):
+    """Serie cronológica para el gráfico de vistas e interacción."""
+    serie = sorted(medios, key=lambda m: m.get('timestamp') or '')
+    return [{'dia': m['fecha'].strftime('%d/%m') if m.get('fecha') else '', 'vistas': m.get('views') or 0,
+             'engagement': m.get('engagement'), 'texto': (m.get('caption') or 'Sin texto')[:60]} for m in serie]
