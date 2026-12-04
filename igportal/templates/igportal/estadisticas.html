@@ -60,7 +60,7 @@
 <table class="tbl est-tbl">
     <thead><tr>
         <th>Publicación</th>
-        {% for clave, nombre, _ in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
+        {% for clave, nombre, mejor_si_sube in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
         <th class="text-right"><a class="link whitespace-nowrap" href="?cuenta={{ config.pk }}&tipo={{ tipo }}&cantidad={{ cantidad }}&orden={% if orden == clave %}fecha{% else %}{{ clave }}{% endif %}">{{ nombre }}{% if orden == clave %} ↓{% endif %}</a></th>
         {% endif %}{% endfor %}
     </tr></thead>
@@ -74,7 +74,7 @@
                     <p class="text-xs muted">{% if m.fecha %}{{ m.fecha|date:"d/m/Y H:i" }}{% endif %}{% if m.media_product_type == 'REELS' %} · Reel{% endif %}{% if m.desde_hub %} · <span class="badge badge-info">Desde el Hub</span>{% endif %}</p>
                 </div>
             </td>
-            {% for clave, nombre, _ in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
+            {% for clave, nombre, mejor_si_sube in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
             {% with v=m|get_item:clave %}
             <td class="text-right whitespace-nowrap {% if r.mejores|get_item:clave == m.id %}est-mejor{% endif %}">
                 {% if v is None %}<span class="muted">—</span>{% elif clave == 'avg_watch' %}{{ v|num }} s{% elif clave == 'skip_rate' or clave == 'engagement' %}{{ v|num }}%{% else %}{{ v|num }}{% endif %}
