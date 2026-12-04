@@ -1,0 +1,12 @@
+# Revisa si hay commits nuevos en los repos de cada sistema y avisa en el Hub.
+# Lo instala deploy/actualizaciones/instalar.sh (ajusta User).
+[Unit]
+Description=CoreX Hub - revisar actualizaciones de los sistemas
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/corexit/web/app
+EnvironmentFile=/opt/corexit/web/.env
+ExecStart=/opt/corexit/web/venv/bin/python manage.py actualizaciones_revisar
+User=deploy

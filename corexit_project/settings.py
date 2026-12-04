@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'correo',     # casillas de correo @corexit.tech del equipo
     'notificaciones',  # PWA + notificaciones push
     'seguridad',  # verificación en dos pasos
+    'despliegues',  # actualizaciones de los sistemas (pull, migrate, build, restart) autorizadas desde el Hub
 ]
 
 MIDDLEWARE = [
@@ -212,3 +213,6 @@ CORREO_HOST_PUBLICO = env('CORREO_HOST_PUBLICO', 'mail.corexit.tech')
 WEBPUSH_VAPID_PUBLIC = env('WEBPUSH_VAPID_PUBLIC', '')
 WEBPUSH_VAPID_PRIVATE = env('WEBPUSH_VAPID_PRIVATE', '')
 WEBPUSH_CONTACTO = env('WEBPUSH_CONTACTO', 'mailto:postmaster@corexit.tech')
+
+# Agente de actualizaciones (deploy/actualizaciones). Se llama con sudo; ver instalar.sh.
+COREX_DEPLOY_CMD = env('COREX_DEPLOY_CMD', 'sudo -n /usr/local/sbin/corex-deploy')

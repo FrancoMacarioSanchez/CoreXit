@@ -1,0 +1,125 @@
+{% extends "devpanel/base.html" %}
+{% block title %}{{ dep.nombre }} · Actualización | CoreX{% endblock %}
+{% block breadcrumb %}<a href="{% url 'despliegues:lista' %}">Actualizaciones</a>{% endblock %}
+{% block header_title %}{{ dep.nombre }} · {% if dep.tipo == 'revertir' %}Deshacer{% else %}Actualización{% endif %}{% endblock %}
+
+{% block content %}
+<style>
+    .sha { font: 500 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .2rem .4rem; border-radius: .375rem; background: rgb(148 163 184 / .12); }
+    .pasos li { position: relative; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .55rem 0; }
+    .pasos li:not(:last-child)::after { content: ""; position: absolute; left: .85rem; top: 2.3rem; bottom: -.4rem; width: 2px; background: rgb(148 163 184 / .2); }
+    .icono-paso { width: 1.75rem; height: 1.75rem; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 700; z-index: 1; }
+    .p-ok .icono-paso { background: rgb(16 185 129 / .15); color: rgb(16 185 129); }
+    .p-error .icono-paso { background: rgb(244 63 94 / .15); color: rgb(244 63 94); }
+    .p-omitido .icono-paso { background: rgb(148 163 184 / .12); color: rgb(148 163 184); }
+    .p-omitido .nombre-paso { color: rgb(148 163 184); }
+    .p-en_curso .icono-paso { background: rgb(109 106 242 / .15); color: rgb(109 106 242); }
+    .p-en_curso .icono-paso::before { content: ""; width: .9rem; height: .9rem; border-radius: 999px; border: 2px solid currentColor; border-right-color: transparent; animation: girar .8s linear infinite; }
+    @keyframes girar { to { transform: rotate(360deg); } }
+    #consola { font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+    #consola .t-paso { color: #a5b4fc; font-weight: 600; }
+    #consola .t-cmd { color: #7dd3fc; }
+    #consola .t-ok { color: #6ee7b7; font-weight: 600; }
+    #consola .t-err { color: #fda4af; font-weight: 600; }
+</style>
+
+<div class="grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-start">
+    <aside class="space-y-5 lg:sticky lg:top-4">
+        <section class="card card-pad">
+            <div class="flex items-center justify-between gap-3">
+                <span id="estado-badge" class="badge {% if dep.estado == 'ok' %}badge-ok{% elif dep.estado == 'error' %}badge-bad{% else %}badge-info{% endif %}">{{ dep.get_estado_display }}</span>
+                <span id="duracion" class="text-xs muted">{% if dep.duracion is not None %}{{ dep.duracion }} s{% endif %}</span>
+            </div>
+            <p class="text-sm mt-3"><span class="sha">{{ dep.desde|slice:":7" }}</span> → <span class="sha">{{ dep.hasta|slice:":7" }}</span></p>
+            <p class="text-xs muted mt-2">Autorizado por {{ dep.usuario_nombre }} · {{ dep.creado|date:"d/m/Y H:i" }}</p>
+            <p id="error" class="text-[13px] mt-3 rounded-lg px-3 py-2 bg-rose-500/10 text-rose-600 dark:text-rose-300 {% if not dep.error %}hidden{% endif %}">{{ dep.error }}</p>
+            <p id="reconectando" class="hidden text-[12.5px] mt-3 rounded-lg px-3 py-2 bg-sky-500/10 text-sky-700 dark:text-sky-300">Reconectando con el servidor…</p>
+        </section>
+
+        <section class="card card-pad">
+            <h2 class="card-title mb-2">Pasos</h2>
+            <ol id="pasos" class="pasos">
+                {% for p in dep.pasos %}
+                    <li class="p-{{ p.estado }}"><span class="icono-paso">{% if p.estado == 'ok' %}✓{% elif p.estado == 'error' %}✕{% elif p.estado == 'omitido' %}–{% endif %}</span><span class="nombre-paso text-[13.5px]">{{ p.nombre }}{% if p.detalle %}<span class="block text-[11.5px] muted">{{ p.detalle }}</span>{% endif %}</span><span class="text-[11.5px] muted">{% if p.segundos %}{{ p.segundos }} s{% endif %}</span></li>
+                {% empty %}
+                    <li class="p-en_curso"><span class="icono-paso"></span><span class="text-[13.5px]">Esperando al agente…</span><span></span></li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        {% if dep.commits %}
+        <section class="card card-pad">
+            <h2 class="card-title mb-2">Incluye {{ dep.commits|length }} commit{{ dep.commits|pluralize }}</h2>
+            <ul class="space-y-2 max-h-72 overflow-y-auto">
+                {% for c in dep.commits %}
+                    <li class="text-[13px] flex gap-2"><span class="sha shrink-0">{{ c.sha|slice:":7" }}</span><span class="min-w-0">{{ c.mensaje }}<span class="block text-[11.5px] muted">{{ c.autor }}</span></span></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+    </aside>
+
+    <section class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/[.07] bg-[#0b0d12] shadow-sm">
+        <div class="flex items-center gap-2 px-4 h-10 border-b border-white/[.06] text-[12px] text-slate-400">
+            <span class="flex gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-white/10"></span><span class="w-2.5 h-2.5 rounded-full bg-white/10"></span><span class="w-2.5 h-2.5 rounded-full bg-white/10"></span></span>
+            <span class="ml-2 font-mono">corex-deploy · {{ dep.clave }} · {{ dep.tarea }}</span>
+            <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer"><input id="seguir" type="checkbox" checked class="accent-brand-500"> Seguir</label>
+        </div>
+        <div id="consola" class="text-slate-200 px-4 py-3 h-[min(70vh,640px)] overflow-y-auto"></div>
+    </section>
+</div>
+
+{{ dep.log|json_script:"log-inicial" }}
+<script>
+(() => {
+    const consola = document.getElementById('consola'), seguir = document.getElementById('seguir');
+    const url = "{% url 'despliegues:detalle_estado' dep.pk %}";
+    let largo = 0, terminado = {{ dep.terminado_bool|yesno:"true,false" }}, fallos = 0;
+    const esc = s => s.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+    function pintar(texto) {
+        const html = texto.split('\n').map(l => {
+            const e = esc(l);
+            if (l.startsWith('▶')) return `<span class="t-paso">${e}</span>`;
+            if (l.startsWith('$ ')) return `<span class="t-cmd">${e}</span>`;
+            if (l.startsWith('✔')) return `<span class="t-ok">${e}</span>`;
+            if (l.startsWith('✖')) return `<span class="t-err">${e}</span>`;
+            return e;
+        }).join('\n');
+        consola.insertAdjacentHTML('beforeend', html);
+        if (seguir.checked) consola.scrollTop = consola.scrollHeight;
+    }
+    const inicial = JSON.parse(document.getElementById('log-inicial').textContent);
+    if (inicial) pintar(inicial); else if (terminado) pintar('(sin salida)');
+    largo = inicial.length;
+
+    const ICON = {ok: '✓', error: '✕', omitido: '–', en_curso: ''};
+    function pasos(lista) {
+        document.getElementById('pasos').innerHTML = lista.map(p =>
+            `<li class="p-${p.estado}"><span class="icono-paso">${ICON[p.estado] ?? ''}</span><span class="nombre-paso text-[13.5px]">${esc(p.nombre)}${p.detalle ? `<span class="block text-[11.5px] muted">${esc(p.detalle)}</span>` : ''}</span><span class="text-[11.5px] muted">${p.segundos ? p.segundos + ' s' : ''}</span></li>`).join('');
+    }
+    async function tick() {
+        try {
+            const r = await fetch(`${url}?desde=${largo}`, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
+            if (!r.ok) throw new Error(r.status);
+            const d = await r.json();
+            fallos = 0;
+            document.getElementById('reconectando').classList.toggle('hidden', !d.conexion);
+            if (d.log) { pintar(d.log); }
+            largo = d.largo;
+            if (d.pasos.length) pasos(d.pasos);
+            const b = document.getElementById('estado-badge');
+            b.textContent = d.estado_texto;
+            b.className = 'badge ' + (d.estado === 'ok' ? 'badge-ok' : d.estado === 'error' ? 'badge-bad' : 'badge-info');
+            if (d.error) { const e = document.getElementById('error'); e.textContent = d.error; e.classList.remove('hidden'); }
+            if (d.duracion !== null) document.getElementById('duracion').textContent = d.duracion + ' s';
+            terminado = d.terminado;
+        } catch (e) {
+            fallos++;   // p. ej. mientras se reinicia el propio Hub
+            document.getElementById('reconectando').classList.remove('hidden');
+        }
+        if (!terminado) setTimeout(tick, fallos ? Math.min(1500 * fallos, 6000) : 1500);
+    }
+    if (!terminado) setTimeout(tick, 600);
+})();
+</script>
+{% endblock %}

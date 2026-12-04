@@ -1,0 +1,237 @@
+{% extends "devpanel/base.html" %}
+{% load humanize %}
+{% block title %}Actualizaciones | CoreX{% endblock %}
+{% block breadcrumb %}Desarrolladores{% endblock %}
+{% block header_title %}Actualizaciones{% endblock %}
+{% block header_actions %}
+<form method="post" action="{% url 'despliegues:revisar' %}" data-cargando>
+    {% csrf_token %}
+    <button class="btn btn-ghost btn-sm" title="git fetch de todos los sistemas">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <span class="hidden sm:inline">Buscar actualizaciones</span>
+    </button>
+</form>
+{% endblock %}
+
+{% block content %}
+<style>
+    .commit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; align-items: baseline; padding: .4rem 0; }
+    .commit + .commit { border-top: 1px dashed rgb(148 163 184 / .2); }
+    .sha { font: 500 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .2rem .4rem; border-radius: .375rem; background: rgb(148 163 184 / .12); }
+    .chip-plan { display: inline-flex; align-items: center; gap: .35rem; font-size: 11.5px; font-weight: 500; padding: .2rem .55rem; border-radius: 999px; border: 1px solid rgb(148 163 184 / .25); }
+    .chip-plan svg { width: 13px; height: 13px; }
+    dialog.confirmar { border: 0; padding: 0; margin: auto; color: inherit; background: transparent; max-width: min(460px, calc(100vw - 2rem)); width: 100%; }
+    dialog.confirmar::backdrop { background: rgb(2 6 23 / .55); backdrop-filter: blur(4px); }
+    .codigo { letter-spacing: .5em; text-align: center; font: 600 22px/1 ui-monospace, Menlo, monospace; }
+</style>
+
+{% if error_agente %}
+<div class="card card-pad border-amber-300/60 dark:border-amber-500/30">
+    <div class="flex gap-4">
+        <span class="w-10 h-10 shrink-0 rounded-xl grid place-items-center bg-amber-500/10 text-amber-500">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+        </span>
+        <div class="min-w-0">
+            <h2 class="font-semibold">El agente de actualizaciones no responde</h2>
+            <p class="text-sm muted mt-1">{{ error_agente }}</p>
+            <p class="text-sm mt-3">En el servidor, desde la carpeta del Hub:</p>
+            <pre class="mt-2 text-[12.5px] font-mono rounded-lg bg-slate-950 text-slate-100 px-4 py-3 overflow-x-auto">sudo bash deploy/actualizaciones/instalar.sh</pre>
+        </div>
+    </div>
+</div>
+{% else %}
+
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+    <span class="inline-flex items-center gap-2">
+        {% if total_pendientes %}
+            <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span>
+            <strong>{{ total_pendientes }} cambio{{ total_pendientes|pluralize:"s" }}</strong> esperando para publicarse
+        {% else %}
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Todos los sistemas están al día
+        {% endif %}
+    </span>
+    {% if revisado %}<span class="muted">Revisado {{ revisado|naturaltime }} · se revisa solo cada 15 min</span>{% endif %}
+    {% if not puede_autorizar %}
+        <span class="badge badge-mute">Solo lectura: pedile a un administrador el permiso «autorizar actualizaciones»</span>
+    {% elif not tiene_2fa %}
+        <a href="{% url 'seguridad:panel' %}" class="badge badge-warn">Activá la verificación en dos pasos para autorizar →</a>
+    {% endif %}
+</div>
+
+<div class="grid gap-5 lg:grid-cols-2">
+{% for t in tarjetas %}{% with r=t.repo d=t.d %}
+    <article class="card flex flex-col">
+        <header class="flex items-start justify-between gap-3 p-5 pb-4">
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <h2 class="font-semibold text-[15px] tracking-tight">{{ r.nombre }}</h2>
+                    {% if t.en_curso %}
+                        <span class="badge badge-info"><span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span> Actualizando</span>
+                    {% elif r.pendientes %}
+                        <span class="badge badge-info">{{ r.pendientes }} nuevo{{ r.pendientes|pluralize }}</span>
+                    {% elif not r.error %}
+                        <span class="badge badge-ok">Al día</span>
+                    {% endif %}
+                </div>
+                <p class="text-xs muted mt-1 flex flex-wrap items-center gap-x-2">
+                    <span class="inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-6 3-10 6"/></svg>{{ d.rama|default:"main" }}</span>
+                    {% if d.actual %}<span>·</span><span class="sha" title="{{ d.actual.mensaje }}">{{ d.actual.sha|slice:":7" }}</span><span class="truncate max-w-[14rem]">{{ d.actual.mensaje }}</span>{% endif %}
+                </p>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+                {% for unidad, est in t.servicios %}
+                    <span class="inline-flex items-center gap-1.5 text-[11.5px] {% if est == 'active' %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-500{% endif %}" title="systemctl is-active {{ unidad }}">
+                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>{{ unidad }}
+                    </span>
+                {% endfor %}
+            </div>
+        </header>
+
+        <div class="px-5 flex-1">
+            {% for aviso in t.avisos %}
+                <p class="text-[13px] rounded-lg px-3 py-2 mb-2 bg-amber-500/10 text-amber-700 dark:text-amber-300">{{ aviso }}</p>
+            {% endfor %}
+
+            {% if d.pendientes %}
+                <div class="rounded-xl border border-slate-200/80 dark:border-white/[.06] px-3.5 py-1.5">
+                    {% for c in d.pendientes|slice:":5" %}
+                        <div class="commit">
+                            <span class="sha">{{ c.sha|slice:":7" }}</span>
+                            <span class="text-[13px] truncate" title="{{ c.mensaje }}">{{ c.mensaje }}</span>
+                            <span class="text-[11.5px] muted whitespace-nowrap">{{ c.autor }}</span>
+                        </div>
+                    {% endfor %}
+                    {% if d.pendientes|length > 5 %}
+                        <details class="text-[13px]">
+                            <summary class="cursor-pointer py-1.5 text-brand-600 dark:text-brand-400">Ver {{ d.pendientes|length|add:"-5" }} más</summary>
+                            {% for c in d.pendientes|slice:"5:" %}
+                                <div class="commit"><span class="sha">{{ c.sha|slice:":7" }}</span><span class="truncate">{{ c.mensaje }}</span><span class="text-[11.5px] muted">{{ c.autor }}</span></div>
+                            {% endfor %}
+                        </details>
+                    {% endif %}
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-3">
+                    <span class="chip-plan"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M7 21h10a2 2 0 002-2V9.4a1 1 0 00-.3-.7l-5.4-5.4a1 1 0 00-.7-.3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>{{ d.plan.archivos }} archivo{{ d.plan.archivos|pluralize }}</span>
+                    {% if d.plan.migraciones %}<span class="chip-plan text-violet-600 dark:text-violet-300 border-violet-400/40"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/></svg>Migraciones</span>{% endif %}
+                    {% if d.plan.dependencias %}<span class="chip-plan text-amber-600 dark:text-amber-300 border-amber-400/40"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>Dependencias</span>{% endif %}
+                    {% if d.plan.build %}<span class="chip-plan text-sky-600 dark:text-sky-300 border-sky-400/40"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>Build del frontend</span>{% endif %}
+                </div>
+            {% elif not t.avisos %}
+                <p class="text-[13px] muted py-2">No hay cambios nuevos en <span class="font-mono">{{ d.rama|default:"main" }}</span>.</p>
+            {% endif %}
+
+            {% if t.ultimo.fecha %}
+                <p class="text-[12px] muted mt-3">
+                    Última: {% if t.ultimo.tipo == 'revertir' %}deshecha{% else %}actualización{% endif %}
+                    {% if t.ultimo.estado == 'error' %}<span class="text-rose-500 font-medium">con error</span>{% endif %}
+                    por {{ t.ultimo.por }} · <span class="sha">{{ t.ultimo.hasta|slice:":7" }}</span>
+                </p>
+            {% endif %}
+        </div>
+
+        <footer class="flex flex-wrap items-center gap-2 p-5 pt-4 mt-4 border-t border-slate-100 dark:border-white/[.05]">
+            {% if t.en_curso %}
+                <a href="{% url 'despliegues:detalle' t.en_curso.pk %}" class="btn btn-primary btn-sm">Ver progreso →</a>
+            {% elif t.puede_actualizar %}
+                <button type="button" class="btn btn-primary btn-sm" {% if not puede_autorizar or not tiene_2fa %}disabled{% endif %}
+                        onclick="document.getElementById('dlg-{{ r.clave }}').showModal()">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Actualizar a {{ d.remoto.sha|slice:":7" }}
+                </button>
+            {% endif %}
+            {% if t.puede_deshacer %}
+                <button type="button" class="btn btn-ghost btn-sm" {% if not puede_autorizar or not tiene_2fa %}disabled{% endif %}
+                        onclick="document.getElementById('dlg-des-{{ r.clave }}').showModal()">Deshacer la última</button>
+            {% endif %}
+            <form method="post" action="{% url 'despliegues:revisar' %}" class="ml-auto" data-cargando>
+                {% csrf_token %}<input type="hidden" name="clave" value="{{ r.clave }}">
+                <button class="btn-icono" title="Revisar este repositorio"><svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
+            </form>
+        </footer>
+    </article>
+
+    {% if t.puede_actualizar and puede_autorizar and tiene_2fa %}
+    <dialog id="dlg-{{ r.clave }}" class="confirmar">
+        <form method="post" action="{% url 'despliegues:actualizar' r.clave %}" class="card p-6 space-y-4" data-cargando>
+            {% csrf_token %}
+            <input type="hidden" name="sha" value="{{ d.remoto.sha }}">
+            <div>
+                <h3 class="font-semibold text-lg tracking-tight">Actualizar {{ r.nombre }}</h3>
+                <p class="text-sm muted mt-1">De <span class="sha">{{ d.actual.sha|slice:":7" }}</span> a <span class="sha">{{ d.remoto.sha|slice:":7" }}</span> · {{ r.pendientes }} commit{{ r.pendientes|pluralize }}</p>
+            </div>
+            <ol class="text-[13px] space-y-1.5">
+                <li class="flex gap-2"><span class="text-emerald-500">✓</span> git pull (solo avance fast-forward de {{ d.rama }})</li>
+                <li class="flex gap-2"><span class="{% if d.plan.dependencias %}text-emerald-500{% else %}muted{% endif %}">{% if d.plan.dependencias %}✓{% else %}–{% endif %}</span> Dependencias {% if not d.plan.dependencias %}<span class="muted">(sin cambios)</span>{% endif %}</li>
+                <li class="flex gap-2"><span class="{% if d.migrar != 'no' %}text-emerald-500{% else %}muted{% endif %}">{% if d.migrar != 'no' %}✓{% else %}–{% endif %}</span> {% if d.migrar == 'migrate_schemas' %}migrate_schemas (todos los tenants){% elif d.migrar == 'no' %}Sin migraciones{% else %}migrate{% endif %}{% if d.plan.migraciones %} <span class="badge badge-warn">hay migraciones nuevas</span>{% endif %}</li>
+                {% if d.build %}<li class="flex gap-2"><span class="{% if d.plan.build %}text-emerald-500{% else %}muted{% endif %}">{% if d.plan.build %}✓{% else %}–{% endif %}</span> Build del frontend {% if not d.plan.build %}<span class="muted">(sin cambios)</span>{% endif %}</li>{% endif %}
+                <li class="flex gap-2"><span class="text-emerald-500">✓</span> Reiniciar {% for unidad, est in t.servicios %}<span class="font-mono text-[12px]">{{ unidad }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+            </ol>
+            {% if r.clave == 'hub' %}<p class="text-[12.5px] rounded-lg px-3 py-2 bg-sky-500/10 text-sky-700 dark:text-sky-300">El Hub se va a reiniciar: la página se reconecta sola en unos segundos.</p>{% endif %}
+            <label class="block">
+                <span class="label">Código de tu app de autenticación</span>
+                <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required autofocus class="input codigo mt-1" placeholder="000000">
+            </label>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button class="btn btn-primary">Autorizar y actualizar</button>
+            </div>
+        </form>
+    </dialog>
+    {% endif %}
+    {% if t.puede_deshacer and puede_autorizar and tiene_2fa %}
+    <dialog id="dlg-des-{{ r.clave }}" class="confirmar">
+        <form method="post" action="{% url 'despliegues:deshacer' r.clave %}" class="card p-6 space-y-4" data-cargando>
+            {% csrf_token %}
+            <div>
+                <h3 class="font-semibold text-lg tracking-tight">Deshacer la última actualización de {{ r.nombre }}</h3>
+                <p class="text-sm muted mt-1">Vuelve el código a <span class="sha">{{ t.ultimo.desde|slice:":7" }}</span> y reinicia. Las migraciones de base de datos <strong>no</strong> se revierten.</p>
+            </div>
+            <label class="block">
+                <span class="label">Código de tu app de autenticación</span>
+                <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required class="input codigo mt-1" placeholder="000000">
+            </label>
+            <div class="flex justify-end gap-2">
+                <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancelar</button>
+                <button class="btn btn-danger">Deshacer</button>
+            </div>
+        </form>
+    </dialog>
+    {% endif %}
+{% endwith %}{% empty %}
+    <div class="card vacio lg:col-span-2">No hay sistemas declarados en el agente (/etc/corex-deploy/servicios.ini).</div>
+{% endfor %}
+</div>
+{% endif %}
+
+<section class="card">
+    <div class="card-head"><h2 class="card-title">Historial</h2></div>
+    {% if historial %}
+    <div class="tabla-scroll">
+        <table class="tbl">
+            <thead><tr><th>Cuándo</th><th>Sistema</th><th>Versión</th><th>Autorizó</th><th>Duración</th><th>Estado</th></tr></thead>
+            <tbody>
+            {% for h in historial %}
+                <tr class="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[.02]" onclick="location.href='{% url 'despliegues:detalle' h.pk %}'">
+                    <td class="whitespace-nowrap">{{ h.creado|date:"d/m H:i" }}</td>
+                    <td><a href="{% url 'despliegues:detalle' h.pk %}" class="font-medium">{{ h.nombre }}</a>{% if h.tipo == 'revertir' %} <span class="badge badge-mute">deshacer</span>{% endif %}</td>
+                    <td class="whitespace-nowrap"><span class="sha">{{ h.desde|slice:":7" }}</span> → <span class="sha">{{ h.hasta|slice:":7" }}</span></td>
+                    <td>{{ h.usuario_nombre }}</td>
+                    <td class="muted">{% if h.duracion is not None %}{{ h.duracion }} s{% else %}…{% endif %}</td>
+                    <td>{% if h.estado == 'ok' %}<span class="badge badge-ok">Completado</span>{% elif h.estado == 'error' %}<span class="badge badge-bad">Con error</span>{% else %}<span class="badge badge-info">En curso</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="vacio">Todavía no se publicó ninguna actualización desde el Hub.</p>
+    {% endif %}
+</section>
+
+<script>
+    document.querySelectorAll('form[data-cargando]').forEach(f => f.addEventListener('submit', () => {
+        const b = f.querySelector('button:not([type=button])');
+        if (b) { b.disabled = true; b.classList.add('opacity-70'); b.insertAdjacentHTML('afterbegin', '<span class="w-3.5 h-3.5 rounded-full border-2 border-current border-r-transparent animate-spin"></span>'); }
+    }));
+</script>
+{% endblock %}

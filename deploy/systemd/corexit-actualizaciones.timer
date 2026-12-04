@@ -1,0 +1,10 @@
+[Unit]
+Description=CoreX Hub - revisar actualizaciones cada 15 minutos
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

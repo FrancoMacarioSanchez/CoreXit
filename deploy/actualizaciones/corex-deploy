@@ -1,0 +1,559 @@
+#!/usr/bin/python3 -I
+"""
+corex-deploy — agente de actualizaciones de CoreX (corre como root en el VPS).
+
+El Hub NO ejecuta comandos en el servidor: solo le pide a este agente, vía sudo,
+una de estas acciones sobre un sistema declarado en /etc/corex-deploy/servicios.ini:
+
+    corex-deploy lista
+    corex-deploy estado    <sistema> [--revisar]          # --revisar hace git fetch
+    corex-deploy desplegar <sistema> <sha> <tarea> <usuario-hub>
+    corex-deploy revertir  <sistema> <tarea> <usuario-hub>
+    corex-deploy log       <sistema> <tarea> [desde_byte]
+
+Qué se ejecuta (repo, rama, migraciones, build, servicios a reiniciar) lo define
+SOLO el archivo de configuración, que es de root. El Hub no puede pasar comandos,
+rutas ni ramas: únicamente el sha que el usuario aprobó, y el agente verifica que
+ese sha sea un avance (fast-forward) de la rama configurada.
+
+El despliegue corre en una unidad transitoria de systemd (systemd-run), así sigue
+vivo aunque se reinicie el propio Hub. Todo responde en JSON.
+"""
+import configparser
+import fcntl
+import json
+import os
+import pwd
+import re
+import shlex
+import stat
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+
+ES_ROOT = os.geteuid() == 0
+# Las rutas solo se pueden cambiar en modo prueba (sin root). Con sudo el entorno se limpia igual.
+CONF = '/etc/corex-deploy/servicios.ini' if ES_ROOT else os.environ.get('COREX_DEPLOY_CONF', '/etc/corex-deploy/servicios.ini')
+ESTADO = '/var/lib/corex-deploy' if ES_ROOT else os.environ.get('COREX_DEPLOY_ESTADO', '/var/lib/corex-deploy')
+ESTE_SCRIPT = os.path.realpath(__file__)
+
+RE_CLAVE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
+RE_SHA = re.compile(r'^[0-9a-f]{40}$')
+RE_TAREA = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
+RE_USUARIO = re.compile(r'^[\w.@+-]{1,150}$')
+PATH_SEGURO = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+MAX_LOG = 400_000
+
+
+class Error(Exception):
+    pass
+
+
+def ahora():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def salir(datos, codigo=0):
+    print(json.dumps(datos, ensure_ascii=False))
+    sys.exit(codigo)
+
+
+# ---------------------------------------------------------------- configuración
+
+def _chequear_permisos(ruta):
+    """En producción el archivo de configuración tiene que ser de root y no editable por otros."""
+    if not ES_ROOT:
+        return
+    st = os.stat(ruta)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise Error(f'{ruta} tiene que ser de root y no escribible por otros (chmod 644).')
+
+
+def cargar_conf():
+    if not os.path.exists(CONF):
+        raise Error(f'No existe {CONF}. Instalá el agente con deploy/actualizaciones/instalar.sh')
+    _chequear_permisos(CONF)
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read(CONF, encoding='utf-8')
+    sistemas = {}
+    for clave in cp.sections():
+        if not RE_CLAVE.match(clave):
+            continue
+        s = cp[clave]
+        if s.get('habilitado', 'si').strip().lower() in ('no', '0', 'false'):
+            continue
+        repo = s.get('repo', '').strip()
+        manage_dir = s.get('manage', '').strip() or repo
+        sistemas[clave] = {
+            'clave': clave,
+            'nombre': s.get('nombre', clave).strip(),
+            'repo': repo,
+            'rama': s.get('rama', 'main').strip(),
+            'remoto': s.get('remoto', 'origin').strip(),
+            'usuario': s.get('usuario', '').strip(),
+            'manage': manage_dir,
+            'python': s.get('python', '').strip(),
+            'env': s.get('env', '').strip(),
+            'requirements': s.get('requirements', 'requirements.txt').strip(),
+            'migrar': s.get('migrar', 'migrate').strip(),
+            'makemigrations': [x for x in s.get('makemigrations', '').split() if x.strip()],
+            'collectstatic': s.get('collectstatic', 'si').strip().lower() in ('si', 'sí', '1', 'true', 'yes'),
+            'build_dir': s.get('build_dir', '').strip(),
+            'build_cmd': s.get('build_cmd', '').strip(),
+            'build_rutas': [x.strip() for x in s.get('build_rutas', '').split(',') if x.strip()],
+            'servicios': [x.strip() for x in s.get('servicios', '').split() if x.strip()],
+            'reinicio': s.get('reinicio', 'restart').strip(),
+            'salud_url': s.get('salud_url', '').strip(),
+        }
+    return sistemas
+
+
+def sistema(clave):
+    if not RE_CLAVE.match(clave or ''):
+        raise Error('Sistema inválido.')
+    sistemas = cargar_conf()
+    if clave not in sistemas:
+        raise Error(f'El sistema "{clave}" no está declarado en {CONF}.')
+    s = sistemas[clave]
+    if not s['repo'] and s['manage']:   # sin "repo": la raíz del git que contiene a manage
+        r = subprocess.run(['git', '-c', 'safe.directory=*', '-C', s['manage'], 'rev-parse', '--show-toplevel'],
+                           capture_output=True, text=True)
+        s['repo'] = r.stdout.strip()
+    if not s['repo'] or not os.path.isdir(os.path.join(s['repo'], '.git')):
+        raise Error(f'{s["repo"] or s["manage"]} no es un repositorio git.')
+    if not s['manage']:
+        s['manage'] = s['repo']
+    if not s['usuario']:
+        s['usuario'] = pwd.getpwuid(os.stat(s['repo']).st_uid).pw_name   # el dueño del repo
+    if s['migrar'] not in ('migrate', 'migrate_schemas', 'no'):
+        raise Error('migrar tiene que ser migrate, migrate_schemas o no.')
+    if s['reinicio'] not in ('restart', 'reload', 'reload-or-restart'):
+        raise Error('reinicio tiene que ser restart, reload o reload-or-restart.')
+    if not s['python']:
+        for cand in ('.venv/bin/python', 'venv/bin/python', '../venv/bin/python', '../.venv/bin/python'):
+            p = os.path.normpath(os.path.join(s['manage'], cand))
+            if os.path.exists(p):
+                s['python'] = p
+                break
+    return s
+
+
+def leer_env(ruta):
+    """Lee un .env (CLAVE=valor, comillas opcionales) sin ejecutarlo como shell."""
+    datos = {}
+    if not ruta or not os.path.exists(ruta):
+        return datos
+    with open(ruta, encoding='utf-8', errors='replace') as f:
+        for linea in f:
+            linea = linea.strip()
+            if not linea or linea.startswith('#') or '=' not in linea:
+                continue
+            if linea.startswith('export '):
+                linea = linea[7:]
+            k, v = linea.split('=', 1)
+            k, v = k.strip(), v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in '"\'':
+                v = v[1:-1]
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', k):
+                datos[k] = v
+    return datos
+
+
+# ---------------------------------------------------------------- ejecución
+
+def entorno(s, con_env=False):
+    pw = pwd.getpwnam(s['usuario'])
+    e = {'PATH': PATH_SEGURO, 'HOME': pw.pw_dir, 'USER': pw.pw_name, 'LOGNAME': pw.pw_name,
+         'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8', 'GIT_TERMINAL_PROMPT': '0', 'PYTHONUNBUFFERED': '1'}
+    if con_env:
+        e.update(leer_env(s['env']))
+    return e
+
+
+def como_usuario(s, args):
+    """Corre el comando como el dueño del repo (nunca deja archivos de root en el código)."""
+    if ES_ROOT:
+        if s['usuario'] == 'root':
+            return list(args)
+        return ['runuser', '-u', s['usuario'], '--'] + list(args)
+    if s['usuario'] != pwd.getpwuid(os.geteuid()).pw_name:
+        raise Error('En modo prueba solo se puede correr como el usuario actual.')
+    return list(args)
+
+
+def correr(s, args, cwd=None, con_env=False, log=None, timeout=900):
+    cmd = como_usuario(s, args)
+    if log is None:
+        r = subprocess.run(cmd, cwd=cwd or s['repo'], env=entorno(s, con_env), capture_output=True,
+                           text=True, timeout=timeout)
+        if r.returncode != 0:
+            raise Error((r.stderr or r.stdout).strip()[-800:] or f'Falló: {" ".join(args)}')
+        return r.stdout
+    log.write(f'$ {" ".join(shlex.quote(a) for a in args)}\n')
+    log.flush()
+    r = subprocess.run(cmd, cwd=cwd or s['repo'], env=entorno(s, con_env), stdout=log, stderr=subprocess.STDOUT,
+                       text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise Error(f'El comando terminó con código {r.returncode}.')
+    return ''
+
+
+def git(s, *args, **kw):
+    return correr(s, ['git', '-C', s['repo'], *args], **kw)
+
+
+def systemctl(*args):
+    if not ES_ROOT:
+        return subprocess.run(['true'], capture_output=True)  # modo prueba
+    return subprocess.run(['systemctl', *args], capture_output=True, text=True, timeout=120)
+
+
+def activo(unidad):
+    if not ES_ROOT:
+        return 'active'
+    r = subprocess.run(['systemctl', 'is-active', unidad], capture_output=True, text=True)
+    return r.stdout.strip() or 'desconocido'
+
+
+# ---------------------------------------------------------------- estado
+
+def dir_estado(clave):
+    d = os.path.join(ESTADO, clave)
+    os.makedirs(d, mode=0o750, exist_ok=True)
+    return d
+
+
+def leer_json(ruta, defecto=None):
+    try:
+        with open(ruta, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def escribir_json(ruta, datos):
+    tmp = ruta + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(datos, f, ensure_ascii=False)
+    os.replace(tmp, ruta)
+
+
+def ocupado(clave):
+    """True si hay un despliegue corriendo (el lock está tomado)."""
+    ruta = os.path.join(dir_estado(clave), '.lock')
+    with open(ruta, 'a') as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        fcntl.flock(f, fcntl.LOCK_UN)
+    return False
+
+
+def remota(s):
+    return f'{s["remoto"]}/{s["rama"]}'
+
+
+def commits(s, rango, limite=60):
+    salida = git(s, 'log', f'--max-count={limite}', '--format=%H%x1f%an%x1f%aI%x1f%s', rango)
+    res = []
+    for linea in salida.splitlines():
+        p = linea.split('\x1f')
+        if len(p) == 4:
+            res.append({'sha': p[0], 'autor': p[1], 'fecha': p[2], 'mensaje': p[3]})
+    return res
+
+
+def plan_de(s, archivos):
+    """Qué pasos hacen falta según los archivos que cambian."""
+    rel_manage = os.path.relpath(s['manage'], s['repo'])
+    req = os.path.normpath(os.path.join(rel_manage, s['requirements']))
+    build = False
+    if s['build_cmd']:
+        rutas = s['build_rutas'] or ([os.path.relpath(s['build_dir'], s['repo'])] if s['build_dir'] else [''])
+        build = any(a.startswith(r.rstrip('/') + '/') or a == r or r in ('', '.') for a in archivos for r in rutas)
+    return {
+        'dependencias': any(os.path.normpath(a) == req for a in archivos),
+        'migraciones': s['migrar'] != 'no' and any('/migrations/' in '/' + a for a in archivos),
+        'build': build,
+        'estaticos': s['collectstatic'] and any('/static/' in '/' + a for a in archivos),
+        'archivos': len(archivos),
+    }
+
+
+def info_commit(s, ref):
+    p = git(s, 'log', '-1', '--format=%H%x1f%an%x1f%aI%x1f%s', ref).strip().split('\x1f')
+    return {'sha': p[0], 'autor': p[1], 'fecha': p[2], 'mensaje': p[3]} if len(p) == 4 else None
+
+
+def cmd_estado(clave, revisar=False):
+    s = sistema(clave)
+    error_fetch = ''
+    if revisar:
+        try:
+            git(s, 'fetch', '--quiet', s['remoto'], s['rama'], timeout=120)
+        except (Error, subprocess.TimeoutExpired) as e:
+            error_fetch = str(e)[:400]
+    rama_actual = git(s, 'rev-parse', '--abbrev-ref', 'HEAD').strip()
+    actual = info_commit(s, 'HEAD')
+    try:
+        ultimo_remoto = info_commit(s, remota(s))
+    except Error:
+        ultimo_remoto = None
+    pendientes, adelante, archivos = [], 0, []
+    if ultimo_remoto:
+        pendientes = commits(s, f'HEAD..{remota(s)}')
+        adelante = int(git(s, 'rev-list', '--count', f'{remota(s)}..HEAD').strip() or 0)
+        archivos = [a for a in git(s, 'diff', '--name-only', 'HEAD', remota(s)).splitlines() if a]
+    cambios_locales = [a for a in git(s, 'status', '--porcelain', '--untracked-files=no').splitlines() if a]
+    d = dir_estado(clave)
+    return {
+        'ok': True, 'clave': clave, 'nombre': s['nombre'], 'rama': s['rama'], 'rama_actual': rama_actual,
+        'actual': actual, 'remoto': ultimo_remoto, 'pendientes': pendientes, 'adelante': adelante,
+        'plan': plan_de(s, archivos), 'cambios_locales': cambios_locales[:20],
+        'servicios': {u: activo(u) for u in s['servicios']},
+        'migrar': s['migrar'], 'build': bool(s['build_cmd']),
+        'en_curso': ocupado(clave), 'ultimo': leer_json(os.path.join(d, 'ultimo.json')),
+        'error_fetch': error_fetch, 'revisado': ahora(),
+        'puede_actualizar': bool(pendientes) and adelante == 0 and not cambios_locales and rama_actual == s['rama'],
+    }
+
+
+# ---------------------------------------------------------------- despliegue
+
+def cmd_desplegar(clave, sha, tarea, por, tipo='actualizar'):
+    s = sistema(clave)
+    if tipo == 'actualizar' and not RE_SHA.match(sha or ''):
+        raise Error('El sha tiene que tener 40 caracteres hexadecimales.')
+    if not RE_TAREA.match(tarea or '') or not RE_USUARIO.match(por or ''):
+        raise Error('Tarea o usuario inválidos.')
+    d = dir_estado(clave)
+    if ocupado(clave):
+        raise Error('Ya hay una actualización en curso para este sistema.')
+    if os.path.exists(os.path.join(d, f'{tarea}.json')):
+        raise Error('Esa tarea ya existe.')
+    if git(s, 'rev-parse', '--abbrev-ref', 'HEAD').strip() != s['rama']:
+        raise Error(f'El servidor no está en la rama {s["rama"]}.')
+    if git(s, 'status', '--porcelain', '--untracked-files=no').strip():
+        raise Error('Hay archivos modificados a mano en el servidor: resolvelo antes de actualizar.')
+
+    head = git(s, 'rev-parse', 'HEAD').strip()
+    if tipo == 'actualizar':
+        git(s, 'fetch', '--quiet', s['remoto'], s['rama'], timeout=120)
+        if subprocess.run(como_usuario(s, ['git', '-C', s['repo'], 'cat-file', '-e', f'{sha}^{{commit}}']),
+                          env=entorno(s), capture_output=True).returncode != 0:
+            raise Error('Ese commit no existe en el repositorio.')
+        for anc, desc, msg in ((sha, remota(s), f'El commit no pertenece a {remota(s)}.'),
+                               ('HEAD', sha, 'No es un avance de la versión actual (no es fast-forward).')):
+            if subprocess.run(como_usuario(s, ['git', '-C', s['repo'], 'merge-base', '--is-ancestor', anc, desc]),
+                              env=entorno(s), capture_output=True).returncode != 0:
+                raise Error(msg)
+        if sha == head:
+            raise Error('El servidor ya está en esa versión.')
+        destino = sha
+    else:
+        ultimo = leer_json(os.path.join(d, 'ultimo.json')) or {}
+        if ultimo.get('tipo') != 'actualizar' or ultimo.get('hasta') != head or not RE_SHA.match(ultimo.get('desde') or ''):
+            raise Error('No hay una actualización reciente para deshacer (el servidor cambió desde entonces).')
+        destino = ultimo['desde']
+
+    archivos = [a for a in git(s, 'diff', '--name-only', head, destino).splitlines() if a]
+    info = {'tarea': tarea, 'clave': clave, 'tipo': tipo, 'desde': head, 'hasta': destino, 'por': por,
+            'estado': 'en_cola', 'pasos': [], 'plan': plan_de(s, archivos), 'creado': ahora(), 'error': ''}
+    escribir_json(os.path.join(d, f'{tarea}.json'), info)
+
+    args = [sys.executable, '-I', ESTE_SCRIPT, '_ejecutar', clave, tarea]
+    if ES_ROOT:
+        unidad = f'corex-deploy-{clave}-{tarea}'
+        r = subprocess.run(['systemd-run', f'--unit={unidad}', '--collect', '--quiet',
+                            f'--description=CoreX: actualizar {s["nombre"]}', '--property=TimeoutStartSec=0', *args],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            info.update(estado='error', error='No se pudo lanzar: ' + (r.stderr or '').strip()[:300])
+            escribir_json(os.path.join(d, f'{tarea}.json'), info)
+            raise Error(info['error'])
+    else:  # modo prueba: proceso desacoplado
+        subprocess.Popen(args, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {'ok': True, 'tarea': tarea, 'desde': head, 'hasta': destino, 'plan': info['plan']}
+
+
+def _ejecutar(clave, tarea):
+    s = sistema(clave)
+    d = dir_estado(clave)
+    ruta_info = os.path.join(d, f'{tarea}.json')
+    info = leer_json(ruta_info)
+    if not info or info.get('estado') != 'en_cola':
+        return
+    lock = open(os.path.join(d, '.lock'), 'a')
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    log = open(os.path.join(d, f'{tarea}.log'), 'a', encoding='utf-8')
+    os.chmod(log.name, 0o640)
+    info['estado'], info['inicio'] = 'en_curso', ahora()
+    escribir_json(ruta_info, info)
+    plan, revertir = info['plan'], info['tipo'] == 'revertir'
+    py = s['python']
+    paso_actual = None
+
+    def paso(nombre, fn, omitir=None):
+        nonlocal paso_actual
+        p = {'nombre': nombre, 'estado': 'en_curso', 'inicio': ahora()}
+        info['pasos'].append(p)
+        escribir_json(ruta_info, info)
+        log.write(f'\n▶ {nombre}\n')
+        log.flush()
+        t = time.monotonic()
+        if omitir:
+            p.update(estado='omitido', detalle=omitir)
+            log.write(f'  (omitido: {omitir})\n')
+        else:
+            paso_actual = p
+            try:
+                fn()
+            finally:
+                p['segundos'] = round(time.monotonic() - t, 1)
+            p['estado'] = 'ok'
+        p['segundos'] = round(time.monotonic() - t, 1)
+        escribir_json(ruta_info, info)
+
+    def manage(*args):
+        if not py:
+            raise Error('No encontré el python del entorno virtual (definí "python" en servicios.ini).')
+        correr(s, [py, 'manage.py', *args], cwd=s['manage'], con_env=True, log=log, timeout=1800)
+
+    try:
+        paso('Descargar cambios', lambda: git(s, 'fetch', s['remoto'], s['rama'], log=log, timeout=300))
+        if revertir:
+            paso('Volver a la versión anterior', lambda: git(s, 'reset', '--keep', info['hasta'], log=log))
+        else:
+            paso('Aplicar la nueva versión', lambda: git(s, 'merge', '--ff-only', info['hasta'], log=log))
+        paso('Instalar dependencias',
+             lambda: correr(s, [py, '-m', 'pip', 'install', '-q', '-r', s['requirements']], cwd=s['manage'],
+                            log=log, timeout=1800),
+             omitir=None if plan['dependencias'] else 'requirements sin cambios')
+        if s['migrar'] == 'no':
+            paso('Migraciones', None, omitir='este sistema no usa migraciones')
+        elif revertir:
+            paso('Migraciones', None, omitir='al deshacer no se revierten migraciones')
+        else:
+            def migrar():
+                if s['makemigrations']:
+                    manage('makemigrations', *s['makemigrations'])
+                manage(s['migrar'], '--noinput')
+            paso('Migraciones', migrar)
+        if s['build_cmd']:
+            paso('Compilar (build)',
+                 lambda: correr(s, ['bash', '-lc', s['build_cmd']], cwd=s['build_dir'] or s['repo'], con_env=True,
+                                log=log, timeout=1800),
+                 omitir=None if plan['build'] else 'sin cambios en el frontend')
+        if s['collectstatic']:
+            paso('Archivos estáticos', lambda: manage('collectstatic', '--noinput'))
+
+        def reiniciar():
+            for u in s['servicios']:
+                log.write(f'$ systemctl {s["reinicio"]} {u}\n')
+                log.flush()
+                r = systemctl(s['reinicio'], u)
+                if r.returncode != 0:
+                    raise Error(f'No se pudo reiniciar {u}: {(getattr(r, "stderr", "") or "").strip()[:300]}')
+            time.sleep(4 if ES_ROOT else 0)
+            caidos = [u for u in s['servicios'] if activo(u) != 'active']
+            if caidos:
+                for u in caidos:
+                    r = subprocess.run(['journalctl', '-u', u, '-n', '30', '--no-pager'], capture_output=True, text=True)
+                    log.write(r.stdout)
+                raise Error('No quedaron activos: ' + ', '.join(caidos))
+        paso('Reiniciar servicios', reiniciar, omitir=None if s['servicios'] else 'no hay servicios declarados')
+
+        def salud():
+            ultimo = ''
+            for _ in range(6):
+                try:
+                    with urllib.request.urlopen(s['salud_url'], timeout=10) as r:
+                        log.write(f'  {s["salud_url"]} → {r.status}\n')
+                        return
+                except urllib.error.HTTPError as e:
+                    if e.code < 500:
+                        log.write(f'  {s["salud_url"]} → {e.code}\n')
+                        return
+                    ultimo = f'HTTP {e.code}'
+                except Exception as e:  # noqa: BLE001
+                    ultimo = str(e)
+                time.sleep(5)
+            raise Error(f'El sistema no responde ({ultimo}).')
+        paso('Verificar que responde', salud, omitir=None if s['salud_url'] else 'sin salud_url')
+        info['estado'] = 'ok'
+        log.write('\n✔ Listo.\n')
+    except Exception as e:  # noqa: BLE001
+        info['estado'], info['error'] = 'error', str(e)[:1000]
+        if paso_actual and paso_actual['estado'] == 'en_curso':
+            paso_actual['estado'] = 'error'
+        log.write(f'\n✖ {e}\n')
+    finally:
+        info['fin'] = ahora()
+        try:
+            info['version_final'] = git(s, 'rev-parse', 'HEAD').strip()
+        except Exception:  # noqa: BLE001
+            pass
+        escribir_json(ruta_info, info)
+        if info.get('version_final') and info['version_final'] != info['desde']:
+            escribir_json(os.path.join(d, 'ultimo.json'), {
+                'tarea': tarea, 'tipo': info['tipo'], 'desde': info['desde'], 'hasta': info['version_final'],
+                'estado': info['estado'], 'por': info['por'], 'fecha': info['fin']})
+        log.close()
+        fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def cmd_log(clave, tarea, desde=0):
+    sistema(clave)
+    if not RE_TAREA.match(tarea or ''):
+        raise Error('Tarea inválida.')
+    d = dir_estado(clave)
+    info = leer_json(os.path.join(d, f'{tarea}.json'))
+    if info is None:
+        raise Error('No existe esa tarea.')
+    texto, tam = '', 0
+    try:
+        with open(os.path.join(d, f'{tarea}.log'), 'rb') as f:
+            f.seek(0, 2)
+            tam = f.tell()
+            desde = max(0, min(int(desde), tam))
+            if tam - desde > MAX_LOG:
+                desde = tam - MAX_LOG
+            f.seek(desde)
+            texto = f.read().decode('utf-8', 'replace')
+    except OSError:
+        pass
+    return {'ok': True, 'info': info, 'log': texto, 'hasta_byte': tam}
+
+
+def main(argv):
+    if not argv:
+        raise Error('Uso: corex-deploy lista|estado|desplegar|revertir|log ...')
+    accion, args = argv[0], argv[1:]
+    if accion == 'lista':
+        return {'ok': True, 'sistemas': [{'clave': k, 'nombre': v['nombre'], 'servicios': v['servicios']}
+                                         for k, v in cargar_conf().items()]}
+    if accion == 'estado' and len(args) in (1, 2):
+        return cmd_estado(args[0], revisar=args[1:] == ['--revisar'])
+    if accion == 'desplegar' and len(args) == 4:
+        return cmd_desplegar(args[0], args[1], args[2], args[3])
+    if accion == 'revertir' and len(args) == 3:
+        return cmd_desplegar(args[0], '', args[1], args[2], tipo='revertir')
+    if accion == 'log' and len(args) in (2, 3):
+        return cmd_log(args[0], args[1], args[2] if len(args) == 3 and args[2].isdigit() else 0)
+    if accion == '_ejecutar' and len(args) == 2:
+        _ejecutar(args[0], args[1])
+        sys.exit(0)
+    raise Error('Acción o argumentos inválidos.')
+
+
+if __name__ == '__main__':
+    try:
+        salir(main(sys.argv[1:]))
+    except Error as e:
+        salir({'ok': False, 'error': str(e)}, 1)
+    except subprocess.TimeoutExpired:
+        salir({'ok': False, 'error': 'El comando tardó demasiado.'}, 1)

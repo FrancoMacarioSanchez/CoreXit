@@ -22,11 +22,18 @@ from dashboard.servicios.integracion import IntegracionError, SaaSClient
 DIAS_OPCIONES = (7, 30, 90)
 
 
+def _actualizaciones_pendientes():
+    """Sistemas con commits nuevos para publicar (contador del menú)."""
+    from despliegues.models import Repositorio
+    return Repositorio.objects.filter(pendientes__gt=0).count()
+
+
 def _ctx(seccion, **extra):
     return {
         'seccion': seccion,
         'servicios_nav': Servicio.objects.filter(activo=True).only('id', 'nombre', 'color'),
         'errores_24h': EventoIntegracion.objects.filter(exito=False, creado__gte=timezone.now() - timedelta(hours=24)).count(),
+        'actualizaciones_pendientes': _actualizaciones_pendientes(),
         **extra,
     }
 

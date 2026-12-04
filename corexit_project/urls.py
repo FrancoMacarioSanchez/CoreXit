@@ -30,6 +30,7 @@ urlpatterns = [
     path('portal/', include('portal.urls')),     # clientes
     path('staff/', include('staff.urls')),       # equipo CoreX
     path('dev/monitoreo/', include('monitoreo.urls')),  # métricas del servidor y actividad (antes que dev/)
+    path('dev/actualizaciones/', include('despliegues.urls')),  # pull/migrate/build/restart de cada sistema
     path('dev/', include('devpanel.urls')),      # desarrolladores
     path('instagram/', include('igportal.urls')),  # portal de Instagram (staff)
     path('marketing/contenidos/', include('contenidos.urls')),  # plan de contenidos (staff)
