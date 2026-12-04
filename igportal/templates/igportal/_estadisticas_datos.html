@@ -1,0 +1,82 @@
+{% load corex %}{# Datos de estadísticas (se cargan aparte, con skeleton mientras responde Instagram) #}
+{% for a in datos.avisos %}
+<div class="p-4 rounded-xl border bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 text-sm">{{ a }}</div>
+{% endfor %}
+
+{% with r=datos.resumen %}
+{% if datos.medios %}
+<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    {% include "partials/kpi.html" with titulo="Vistas totales" valor=r.vistas_total|num pie=pie_total %}
+    {% include "partials/kpi.html" with titulo="Promedio por publicación" valor=r.vistas_promedio|num pie="vistas" %}
+    {% if tipo == 'videos' %}
+    {% include "partials/kpi.html" with titulo="Tiempo medio visto" valor=r.tiempo_medio|num pie="segundos por reproducción" %}
+    {% else %}
+    {% include "partials/kpi.html" with titulo="Alcance total" valor=r.alcance_total|num pie="cuentas (puede repetir)" %}
+    {% endif %}
+    {% include "partials/kpi.html" with titulo="Interacción media" valor=r.engagement_medio|num pie="% de las cuentas alcanzadas" %}
+</div>
+
+{% if r.top %}
+<div class="card card-pad flex flex-wrap gap-4 items-center">
+    {% if r.top.imagen %}<img src="{{ r.top.imagen }}" alt="" referrerpolicy="no-referrer" class="est-top-img">{% endif %}
+    <div class="min-w-0 flex-1">
+        <p class="label">El que más rindió</p>
+        <p class="font-semibold truncate">{{ r.top.caption|default:"Sin texto"|truncatechars:90 }}</p>
+        <p class="text-sm muted">{{ r.top.views|num }} vistas{% if r.top.shares is not None %} · {{ r.top.shares }} compartidos{% endif %}{% if r.top.saved is not None %} · {{ r.top.saved }} guardados{% endif %}{% if r.top.avg_watch %} · {{ r.top.avg_watch }} s de tiempo medio{% endif %}</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{{ r.top.permalink }}" target="_blank" rel="noopener">Ver en Instagram</a>
+</div>
+{% endif %}
+
+<div class="card card-pad"><h3 class="card-title mb-4">Vistas por publicación</h3><div class="h-64"><canvas id="ch-vistas"></canvas></div></div>
+
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="tbl est-tbl">
+    <thead><tr>
+        <th>Publicación</th>
+        {% for clave, nombre, mejor_si_sube in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
+        <th class="text-right"><a class="link whitespace-nowrap" href="?cuenta={{ config.pk }}&tipo={{ tipo }}&cantidad={{ cantidad }}&orden={% if orden == clave %}fecha{% else %}{{ clave }}{% endif %}">{{ nombre }}{% if orden == clave %} ↓{% endif %}</a></th>
+        {% endif %}{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for m in datos.medios %}
+        <tr id="m-{{ m.id }}">
+            <td class="est-pub">
+                <a href="{{ m.permalink }}" target="_blank" rel="noopener" class="est-mini">{% if m.imagen %}<img src="{{ m.imagen }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}{% if m.media_type == 'VIDEO' %}<span>▶</span>{% endif %}</a>
+                <div class="min-w-0">
+                    <p class="truncate text-sm font-medium">{{ m.caption|default:"Sin texto"|truncatechars:70 }}</p>
+                    <p class="text-xs muted">{% if m.fecha %}{{ m.fecha|date:"d/m/Y H:i" }}{% endif %}{% if m.media_product_type == 'REELS' %} · Reel{% endif %}{% if m.desde_hub %} · <span class="badge badge-info">Desde el Hub</span>{% endif %}</p>
+                </div>
+            </td>
+            {% for clave, nombre, mejor_si_sube in columnas %}{% if tipo == 'videos' or clave != 'avg_watch' and clave != 'skip_rate' %}
+            {% with v=m|get_item:clave %}
+            <td class="text-right whitespace-nowrap {% if r.mejores|get_item:clave == m.id %}est-mejor{% endif %}">
+                {% if v is None %}<span class="muted">—</span>{% elif clave == 'avg_watch' %}{{ v|num }} s{% elif clave == 'skip_rate' or clave == 'engagement' %}{{ v|num }}%{% else %}{{ v|num }}{% endif %}
+            </td>
+            {% endwith %}
+            {% endif %}{% endfor %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table></div></div>
+<p class="text-xs muted">Vistas: veces que se reprodujo o se vio (incluye repeticiones). Alcance: cuentas distintas. Interacción: (me gusta + comentarios + compartidos + guardados) ÷ alcance. Salteo: % de veces que lo pasaron en los primeros segundos (más bajo es mejor). En verde, el mejor de cada columna. Las métricas de Instagram pueden tardar hasta 48 h en estabilizarse.</p>
+{% else %}
+<div class="card card-pad text-center py-14 muted">{% if tipo == 'videos' %}No hay videos ni reels en esta cuenta todavía.{% else %}No hay publicaciones todavía.{% endif %}</div>
+{% endif %}
+{% endwith %}
+{% if grafico %}
+{{ grafico|json_script:"est-data" }}
+<script>
+(function (fn) { document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn(); })(function () {
+    const d = leerJSON('est-data');
+    new Chart(document.getElementById('ch-vistas'), { type: 'bar',
+        data: { labels: d.map(x => x.dia), datasets: [
+            { label: 'Vistas', data: d.map(x => x.vistas), backgroundColor: PALETA[5], borderRadius: 4, yAxisID: 'y' },
+            { label: 'Interacción %', data: d.map(x => x.engagement), type: 'line', borderColor: PALETA[1], backgroundColor: PALETA[1], tension: .3, yAxisID: 'y2' }
+        ] },
+        options: { interaction: { mode: 'index', intersect: false },
+            plugins: { tooltip: { callbacks: { title: (i) => d[i[0].dataIndex].texto } } },
+            scales: { y: { beginAtZero: true }, y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } } } } });
+});
+</script>
+{% endif %}

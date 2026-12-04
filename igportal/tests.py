@@ -207,7 +207,7 @@ class VistasTests(TestCase):
 
     def test_panel_muestra_perfil_y_publicaciones(self):
         self.client.force_login(self.staff)
-        r = self.client.get(reverse('igportal:panel'))
+        r = self.client.get(reverse('igportal:panel') + '?parcial=1')
         self.assertContains(r, '@corex')
         self.assertContains(r, 'Hola')
         self.assertContains(r, '4242')
@@ -221,8 +221,21 @@ class VistasTests(TestCase):
     def test_panel_con_api_caida_no_da_500(self):
         with mock.patch('igportal.views.ClienteInstagram.desde_config', side_effect=InstagramError('Instagram caído')):
             self.client.force_login(self.staff)
-            r = self.client.get(reverse('igportal:panel'))
+            r = self.client.get(reverse('igportal:panel') + '?parcial=1')
         self.assertContains(r, 'Instagram caído')
+
+    def test_panel_sale_con_skeleton_sin_esperar_a_instagram(self):
+        self.client.force_login(self.staff)
+        with mock.patch('igportal.views.ClienteInstagram.desde_config') as m:
+            r = self.client.get(reverse('igportal:panel'))
+        m.assert_not_called()
+        self.assertContains(r, 'data-diferido=')
+        self.assertContains(r, 'parcial=1')
+        # Con los datos ya en caché, la página sale completa de una
+        self.client.get(reverse('igportal:panel') + '?parcial=1')
+        r = self.client.get(reverse('igportal:panel'))
+        self.assertNotContains(r, 'data-diferido=')
+        self.assertContains(r, '@corex')
 
     def test_crear_borrador_y_programada(self):
         self.client.force_login(self.staff)
@@ -380,7 +393,7 @@ class VariasCuentasTests(TestCase):
         nueva(cuenta=self.corex, caption='De CoreX')
         nueva(cuenta=self.ent, caption='De EntrenAR')
         with mock.patch('igportal.views.ClienteInstagram.desde_config', return_value=Falso()) as m:
-            r = self.client.get(reverse('igportal:panel') + f'?cuenta={self.ent.pk}')
+            r = self.client.get(reverse('igportal:panel') + f'?cuenta={self.ent.pk}&parcial=1')
             self.assertEqual(m.call_args[0][0], self.ent)
         self.assertContains(r, 'EntrenAR')
         r = self.client.get(reverse('igportal:publicaciones') + f'?cuenta={self.ent.pk}')

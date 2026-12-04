@@ -116,6 +116,9 @@ class VistaEstadisticasTests(TestCase):
         PublicacionInstagram.objects.create(cuenta=self.cuenta, media_url='https://x/v.mp4', tipo='REELS',
                                             estado='publicada', ig_media_id='R2')
         r = self.client.get(reverse('igportal:estadisticas'), {'cuenta': self.cuenta.pk, 'orden': 'views'})
+        self.assertContains(r, 'data-diferido=')     # primero sale el skeleton
+        self.assertNotContains(r, 'Otro reel')
+        r = self.client.get(reverse('igportal:estadisticas'), {'cuenta': self.cuenta.pk, 'orden': 'views', 'parcial': '1'})
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Otro reel')
         self.assertContains(r, 'Desde el Hub')

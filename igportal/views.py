@@ -65,6 +65,13 @@ def _cargar_panel(cli):
     return d
 
 
+def _url_parcial(request):
+    """La misma URL con ?parcial=1: devuelve solo el bloque de datos (para la carga diferida con skeleton)."""
+    q = request.GET.copy()
+    q['parcial'] = '1'
+    return f'{request.path}?{q.urlencode()}'
+
+
 def _cuentas():
     return list(ConfiguracionInstagram.objects.select_related('servicio').order_by('-activa', 'servicio__nombre', 'pk'))
 
@@ -84,21 +91,23 @@ def panel(request):
     cuentas = _cuentas()
     config = _elegida(request, cuentas)
     datos = None
+    parcial = bool(request.GET.get('parcial'))
     if config and config.conectado:
         clave = f'ig_panel_{config.pk}_{int(config.actualizado.timestamp())}'
-        if request.GET.get('refrescar'):
+        if request.GET.get('refrescar') and not parcial:
             cache.delete(clave)
         datos = cache.get(clave)
-        if datos is None:
+        if datos is None and parcial:
             try:
                 datos = _cargar_panel(ClienteInstagram.desde_config(config))
             except InstagramError as e:
                 datos = {'perfil': None, 'medios': [], 'metricas': {}, 'alcance': [], 'avisos': [str(e)]}
             if datos['perfil']:
                 cache.set(clave, datos, CACHE_SEG)
-    return render(request, 'igportal/panel.html', _ctx(
-        config=config or ConfiguracionInstagram(), cuentas=cuentas, datos=datos,
-        puede_conectar=request.user.is_superuser or _es_dev(request.user)))
+    ctx = _ctx(config=config or ConfiguracionInstagram(), cuentas=cuentas, datos=datos,
+               puede_conectar=request.user.is_superuser or _es_dev(request.user), url_parcial=_url_parcial(request))
+    # Sin datos en caché: la página sale ya con un skeleton y el navegador pide el bloque con ?parcial=1.
+    return render(request, 'igportal/_panel_datos.html' if parcial else 'igportal/panel.html', ctx)
 
 
 def _es_dev(user):
@@ -327,11 +336,16 @@ def estadisticas(request):
     cantidad = int(request.GET['cantidad']) if request.GET.get('cantidad') in ('10', '25', '50') else 25
     orden = request.GET.get('orden', 'fecha')
     datos = {'medios': [], 'resumen': {}, 'avisos': []}
+    parcial = bool(request.GET.get('parcial'))
+    cargado = True
     if config and config.conectado:
         clave = f'ig_est_{config.pk}_{tipo}_{cantidad}'
         refrescar = bool(request.GET.get('refrescar'))
         guardados = None if refrescar else cache.get(clave)
-        if guardados is None:
+        if guardados is None and not parcial:
+            # Sin caché: la página sale con skeleton y los datos llegan aparte (?parcial=1).
+            cargado, guardados = False, {'medios': [], 'resumen': {}, 'avisos': []}
+        elif guardados is None:
             try:
                 guardados = est.cargar(ClienteInstagram.desde_config(config), config, tipo == 'videos', cantidad,
                                        refrescar)
@@ -345,7 +359,8 @@ def estadisticas(request):
         for m in datos['medios']:
             m['desde_hub'] = m['id'] in desde_hub
         datos['medios'] = est.ordenar(datos['medios'], orden)
-    return render(request, 'igportal/estadisticas.html', _ctx(
+    ctx = _ctx(
         config=config or ConfiguracionInstagram(), cuentas=cuentas, datos=datos, tipo=tipo, cantidad=cantidad,
         orden=orden, columnas=est.COLUMNAS, opciones_cantidad=(10, 25, 50), grafico=est.grafico(datos['medios']),
-        pie_total=f'en {len(datos["medios"])} publicaciones'))
+        pie_total=f'en {len(datos["medios"])} publicaciones', cargado=cargado, url_parcial=_url_parcial(request))
+    return render(request, 'igportal/_estadisticas_datos.html' if parcial else 'igportal/estadisticas.html', ctx)

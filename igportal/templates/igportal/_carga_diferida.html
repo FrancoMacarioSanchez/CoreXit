@@ -1,0 +1,52 @@
+{% comment %}
+Carga diferida: la página aparece al instante con un skeleton y el bloque [data-diferido] se completa
+con lo que devuelve su URL (la misma vista con ?parcial=1). Los <script> que vengan adentro se ejecutan.
+{% endcomment %}
+<style>
+    .skel { position: relative; overflow: hidden; background: rgb(148 163 184 / .16); border-radius: .75rem; }
+    .skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: skel-brillo 1.3s infinite; }
+    .dark .skel::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .07), transparent); }
+    @keyframes skel-brillo { to { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }
+    .skel-linea { height: .8rem; }
+    .skel-redondo { border-radius: 999px; }
+    .diferido-aparece { animation: diferido-fade .25s ease-out; }
+    @keyframes diferido-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>
+<script>
+(function () {
+    function ejecutarScripts(cont) {
+        cont.querySelectorAll('script').forEach(function (viejo) {
+            const nuevo = document.createElement('script');
+            for (const a of viejo.attributes) nuevo.setAttribute(a.name, a.value);
+            nuevo.textContent = viejo.textContent;
+            viejo.replaceWith(nuevo);
+        });
+    }
+    function cargar(cont) {
+        const lento = setTimeout(function () {
+            const aviso = cont.querySelector('[data-diferido-lento]');
+            if (aviso) aviso.hidden = false;
+        }, 6000);
+        fetch(cont.dataset.diferido, { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+            .then(function (html) {
+                clearTimeout(lento);
+                const tmp = document.createElement('div');
+                tmp.className = 'space-y-6 diferido-aparece';
+                tmp.innerHTML = html;
+                cont.replaceWith(tmp);
+                ejecutarScripts(tmp);
+            })
+            .catch(function (e) {
+                clearTimeout(lento);
+                cont.innerHTML = '<div class="p-4 rounded-xl border bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400 text-sm">'
+                    + 'No se pudieron cargar los datos de Instagram (' + e.message + '). '
+                    + '<button type="button" class="link" onclick="location.reload()">Reintentar</button></div>';
+            });
+    }
+    function iniciar() { document.querySelectorAll('[data-diferido]').forEach(cargar); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
