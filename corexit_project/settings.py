@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'igportal',   # portal de Instagram
     'contenidos',  # Marketing: plan de contenidos (ideas y calendario)
     'agentes_api',  # API + MCP para que agentes de IA (OpenBot) publiquen en Instagram
+    'drive',       # Google Drive: gestor de archivos y copias temporales para Instagram
     'novedades',   # novedades para el equipo y los clientes
     'correo',     # casillas de correo @corexit.tech del equipo
     'notificaciones',  # PWA + notificaciones push
@@ -216,3 +217,13 @@ WEBPUSH_CONTACTO = env('WEBPUSH_CONTACTO', 'mailto:postmaster@corexit.tech')
 
 # Agente de actualizaciones (deploy/actualizaciones). Se llama con sudo; ver instalar.sh.
 COREX_DEPLOY_CMD = env('COREX_DEPLOY_CMD', 'sudo -n /usr/local/sbin/corex-deploy')
+
+# ── Google Drive (app drive) ──────────────────────────────────────────────────
+# Cliente OAuth "Aplicación web" de Google Cloud con la Drive API habilitada.
+# URI de redirección: https://corexit.tech/drive/oauth/callback/
+GOOGLE_DRIVE_CLIENT_ID = env('GOOGLE_DRIVE_CLIENT_ID', '')
+GOOGLE_DRIVE_CLIENT_SECRET = env('GOOGLE_DRIVE_CLIENT_SECRET', '')
+GOOGLE_DRIVE_REDIRECT_URI = env('GOOGLE_DRIVE_REDIRECT_URI', '')  # vacío = DRIVE_PUBLIC_BASE_URL + /drive/oauth/callback/
+DRIVE_PUBLIC_BASE_URL = env('DRIVE_PUBLIC_BASE_URL', 'https://corexit.tech')  # de acá descarga Instagram
+DRIVE_TEMP_MAX_MB = int(env('DRIVE_TEMP_MAX_MB', '500'))
+DRIVE_TEMP_HORAS = int(env('DRIVE_TEMP_HORAS', '48'))  # copias que nadie usó

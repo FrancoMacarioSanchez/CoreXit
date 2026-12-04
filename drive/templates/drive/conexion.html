@@ -1,0 +1,32 @@
+{% extends "staff/base.html" %}
+{% block title %}Google Drive | CoreX{% endblock %}
+{% block header_title %}Google Drive{% endblock %}
+
+{% block content %}
+<div class="card card-pad space-y-4 max-w-2xl">
+    <h2 class="card-title">Conectar Google Drive</h2>
+    <p class="text-sm">Conectá la cuenta de Google donde están las fotos y videos. Desde el Hub vas a poder navegar la carpeta que elijas, subir archivos y mandar cualquier foto o video directo a una publicación de Instagram.</p>
+
+    {% if not configurado %}
+    <div class="p-4 rounded-xl border bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 text-sm space-y-2">
+        <p><b>Falta configurar las credenciales de Google en el servidor.</b></p>
+        <ol class="list-decimal drv-lista space-y-1">
+            <li>En <a class="link" href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>, creá un proyecto y habilitá la <b>Google Drive API</b>.</li>
+            <li>En <b>Google Auth Platform</b>: tipo de usuario <i>Externo</i>, agregá el permiso <code>…/auth/drive</code> y pasá la app a <b>En producción</b> (en «Prueba» la conexión vence cada 7 días).</li>
+            <li>En <b>Clientes</b>, creá un cliente OAuth de tipo <i>Aplicación web</i> con este URI de redirección:<br><code>{{ redirect_uri }}</code></li>
+            <li>Agregá en el <code>.env</code> del Hub <code>GOOGLE_DRIVE_CLIENT_ID</code> y <code>GOOGLE_DRIVE_CLIENT_SECRET</code> y reiniciá el servicio.</li>
+        </ol>
+    </div>
+    {% endif %}
+
+    {% if puede %}
+        <form method="post" action="{% url 'drive:conectar' %}">{% csrf_token %}
+            <button class="btn btn-primary" {% if not configurado %}disabled{% endif %}>Conectar con Google</button>
+        </form>
+        <p class="text-xs muted">Google va a avisar que la app «no está verificada»: es normal para una app de uso interno. Tocá «Configuración avanzada» → «Ir a …» y aceptá el acceso a Drive.</p>
+    {% else %}
+        <p class="text-sm muted">Pedile a un administrador o desarrollador que conecte la cuenta.</p>
+    {% endif %}
+</div>
+<style>.drv-lista { padding-left: 1.25rem; }</style>
+{% endblock %}

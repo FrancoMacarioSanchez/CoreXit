@@ -1,0 +1,37 @@
+{% extends "staff/base.html" %}
+{% block title %}Google Drive · Configuración | CoreX{% endblock %}
+{% block header_title %}Google Drive · Configuración{% endblock %}
+{% block header_actions %}<a href="{% url 'drive:explorador' %}" class="btn btn-ghost btn-sm">Volver a los archivos</a>{% endblock %}
+
+{% block content %}
+<div class="grid lg:grid-cols-2 gap-6">
+    <div class="card card-pad space-y-3">
+        <h2 class="card-title">Cuenta conectada</h2>
+        {% if conexion.activa %}
+            <p class="text-sm"><b>{{ conexion.nombre|default:conexion.email }}</b><br><span class="muted">{{ conexion.email }}</span></p>
+            <p class="text-xs muted">Conectada {% if conexion.conectado %}el {{ conexion.conectado|date:"d/m/Y H:i" }}{% endif %}{% if conexion.conectado_por %} por {{ conexion.conectado_por.get_username }}{% endif %}.</p>
+            {% if cuota and cuota.limit %}<p class="text-xs muted">Espacio usado: {{ cuota.usage|filesizeformat }} de {{ cuota.limit|filesizeformat }}.</p>{% endif %}
+            <div class="flex flex-wrap gap-2">
+                <form method="post" action="{% url 'drive:conectar' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Reconectar u otra cuenta</button></form>
+                <form method="post" onsubmit="return confirm('¿Desconectar Google Drive del Hub?')">{% csrf_token %}<input type="hidden" name="accion" value="desconectar"><button class="btn btn-danger btn-sm">Desconectar</button></form>
+            </div>
+        {% else %}
+            <p class="text-sm muted">No hay ninguna cuenta conectada.</p>
+            <form method="post" action="{% url 'drive:conectar' %}">{% csrf_token %}<button class="btn btn-primary btn-sm" {% if not configurado %}disabled{% endif %}>Conectar con Google</button></form>
+        {% endif %}
+        <p class="text-xs muted">URI de redirección del cliente OAuth: <code>{{ redirect_uri }}</code></p>
+    </div>
+
+    <div class="card card-pad space-y-3">
+        <h2 class="card-title">Carpeta que muestra el Hub</h2>
+        <p class="text-sm">Ahora: <b>{{ conexion.carpeta_raiz_nombre }}</b>. El equipo solo puede ver y tocar lo que está adentro.</p>
+        <form method="post" class="space-y-2">{% csrf_token %}
+            <input type="hidden" name="accion" value="raiz">
+            <label class="label" for="carpeta">Link o ID de la carpeta de Drive</label>
+            <input class="input w-full" id="carpeta" name="carpeta" placeholder="https://drive.google.com/drive/folders/…" required>
+            <p class="text-xs muted">Escribí <code>root</code> para mostrar Mi unidad completa.</p>
+            <button class="btn btn-primary btn-sm" {% if not conexion.activa %}disabled{% endif %}>Usar esta carpeta</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "staff/base.html" %}
+{% block title %}Google Drive | CoreX{% endblock %}
+{% block header_title %}Google Drive{% endblock %}
+{% block header_actions %}
+<a href="{% url 'drive:temporales' %}" class="btn btn-ghost btn-sm">En el servidor{% if temporales %} · {{ temporales }}{% endif %}</a>
+{% if puede %}<a href="{% url 'drive:configuracion' %}" class="btn btn-ghost btn-sm">Configuración</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if para_instagram %}
+<div class="p-4 rounded-xl border drv-aviso text-sm">Elegí la foto o el video y tocá <b>Usar en Instagram</b>: se copia al servidor y vuelve al formulario de la publicación con la URL completa.</div>
+{% endif %}
+
+{% if error %}
+<div class="p-4 rounded-xl border bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+    {{ error }}
+    {% if reconectar and puede %}<form method="post" action="{% url 'drive:conectar' %}" class="mt-2">{% csrf_token %}<button class="btn btn-primary btn-sm">Volver a conectar</button></form>{% endif %}
+</div>
+{% endif %}
+
+<div class="card card-pad space-y-4">
+    {# Migas #}
+    <nav class="drv-migas text-sm" aria-label="Ubicación">
+        {% for c in camino %}
+            {% if not forloop.last %}<a class="link" href="?carpeta={{ c.id }}&vista={{ vista }}">{{ c.nombre }}</a><span class="muted">/</span>
+            {% else %}<b>{{ c.nombre }}</b>{% endif %}
+        {% endfor %}
+    </nav>
+
+    {# Barra de herramientas #}
+    <div class="drv-barra">
+        <form method="get" class="drv-buscar">
+            <input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}">
+            {% if para_instagram %}<input type="hidden" name="para" value="instagram">{% endif %}
+            <input class="input" type="search" name="q" value="{{ buscar }}" placeholder="Buscar en esta carpeta…">
+        </form>
+        <div class="flex flex-wrap gap-2">
+            <a class="btn btn-ghost btn-sm" href="?carpeta={{ carpeta }}&q={{ buscar|urlencode }}&vista={% if vista == 'grilla' %}lista{% else %}grilla{% endif %}{% if para_instagram %}&para=instagram{% endif %}">{% if vista == 'grilla' %}Ver como lista{% else %}Ver como grilla{% endif %}</a>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="drvCarpeta()">Nueva carpeta</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('drv-input').click()">Subir archivos</button>
+        </div>
+    </div>
+
+    {# Subida (botón o arrastrar y soltar) #}
+    <form id="drv-subir" method="post" action="{% url 'drive:subir' %}" enctype="multipart/form-data" class="drv-zona">
+        {% csrf_token %}
+        <input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}">
+        <input id="drv-input" type="file" name="archivos" multiple hidden onchange="drvEnviar()">
+        <span id="drv-zona-texto" class="text-xs muted">Arrastrá archivos acá para subirlos a esta carpeta de Drive</span>
+    </form>
+
+    {% if buscar %}<p class="text-xs muted">Resultados para «{{ buscar }}» en esta carpeta · <a class="link" href="?carpeta={{ carpeta }}&vista={{ vista }}">ver todo</a></p>{% endif %}
+
+    {% if vista == 'grilla' %}
+    <div class="drv-grilla">
+        {% for f in archivos %}
+        <div class="drv-item" title="{{ f.name }}">
+            {% if f.es_carpeta %}
+                <a class="drv-mini drv-mini-carpeta" href="?carpeta={{ f.id }}&vista={{ vista }}{% if para_instagram %}&para=instagram{% endif %}" aria-label="Abrir {{ f.name }}">
+                    <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z"/></svg>
+                </a>
+            {% else %}
+                <a class="drv-mini" href="{% if f.es_google %}{{ f.webViewLink }}{% else %}{% url 'drive:descargar' f.id %}?ver=1{% endif %}" target="_blank" rel="noopener">
+                    {% if f.hasThumbnail %}<img loading="lazy" src="{% url 'drive:miniatura' f.id %}" alt="">
+                    {% else %}<img class="drv-icono" src="{{ f.iconLink }}" alt="">{% endif %}
+                    {% if f.es_video %}<span class="drv-play">▶{% if f.duracion %} {{ f.duracion }} s{% endif %}</span>{% endif %}
+                </a>
+            {% endif %}
+            <div class="drv-nombre">{{ f.name }}</div>
+            <div class="drv-meta muted">{% if f.es_carpeta %}Carpeta{% else %}{{ f.tamano|filesizeformat }}{% endif %} · {{ f.modifiedTime|slice:":10" }}</div>
+            {% include "drive/_acciones.html" %}
+        </div>
+        {% empty %}
+        <p class="muted text-sm py-12 text-center drv-vacio">{% if buscar %}No hay resultados.{% else %}Esta carpeta está vacía.{% endif %}</p>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="overflow-x-auto"><table class="tbl">
+        <thead><tr><th>Nombre</th><th>Tamaño</th><th>Modificado</th><th></th></tr></thead>
+        <tbody>
+        {% for f in archivos %}
+            <tr>
+                <td class="max-w-sm"><span class="truncate block">{% if f.es_carpeta %}📁 <a class="link" href="?carpeta={{ f.id }}&vista=lista{% if para_instagram %}&para=instagram{% endif %}">{{ f.name }}</a>{% else %}<img class="drv-icono-sm" src="{{ f.iconLink }}" alt=""> {{ f.name }}{% endif %}</span></td>
+                <td class="muted whitespace-nowrap">{% if not f.es_carpeta %}{{ f.tamano|filesizeformat }}{% endif %}</td>
+                <td class="muted whitespace-nowrap">{{ f.modifiedTime|slice:":10" }}</td>
+                <td>{% include "drive/_acciones.html" %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="4" class="text-center muted py-12">{% if buscar %}No hay resultados.{% else %}Esta carpeta está vacía.{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% endif %}
+
+    {% if siguiente %}<div class="text-center"><a class="btn btn-ghost btn-sm" href="?carpeta={{ carpeta }}&q={{ buscar|urlencode }}&vista={{ vista }}&pagina={{ siguiente|urlencode }}{% if para_instagram %}&para=instagram{% endif %}">Ver más</a></div>{% endif %}
+</div>
+<p class="text-xs muted">Conectado como {{ conexion.email }}. Lo que borrás acá va a la papelera de Drive. «Usar en Instagram» guarda una copia en el servidor que se borra sola cuando la publicación sale; el archivo en Drive no se toca.</p>
+
+{# Formularios que completa el JS #}
+<form id="drv-form-carpeta" method="post" action="{% url 'drive:nueva_carpeta' %}" hidden>{% csrf_token %}<input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="nombre"></form>
+<form id="drv-form-renombrar" method="post" hidden>{% csrf_token %}<input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="nombre"></form>
+
+<style>
+    .drv-aviso { background: rgb(99 102 241 / .1); border-color: rgb(99 102 241 / .3); }
+    .drv-migas { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+    .drv-barra { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center; }
+    .drv-buscar { flex: 1 1 16rem; max-width: 26rem; }
+    .drv-buscar .input { width: 100%; }
+    .drv-zona { border: 1.5px dashed rgb(148 163 184 / .4); border-radius: .9rem; padding: .7rem; text-align: center; transition: background .15s, border-color .15s; }
+    .drv-zona.activa { background: rgb(99 102 241 / .08); border-color: rgb(99 102 241 / .6); }
+    .drv-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 1rem; }
+    .drv-vacio { grid-column: 1 / -1; }
+    .drv-item { border: 1px solid rgb(148 163 184 / .22); border-radius: 1rem; padding: .6rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+    .drv-mini { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: .7rem; overflow: hidden; background: rgb(148 163 184 / .12); }
+    .drv-mini img { width: 100%; height: 100%; object-fit: cover; }
+    .drv-mini img.drv-icono { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+    .drv-mini-carpeta { color: rgb(99 102 241 / .75); }
+    .drv-play { position: absolute; bottom: .4rem; right: .4rem; font-size: .7rem; padding: .1rem .45rem; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; }
+    .drv-nombre { font-size: .82rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drv-meta { font-size: .7rem; }
+    .drv-acciones { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .drv-acciones form { display: inline; }
+    .drv-acciones .btn { padding: .2rem .55rem; font-size: .72rem; }
+    .drv-icono-sm { display: inline; width: 1rem; height: 1rem; vertical-align: -2px; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function drvCarpeta() {
+    const n = prompt('Nombre de la carpeta nueva');
+    if (!n) return;
+    const f = document.getElementById('drv-form-carpeta'); f.nombre.value = n; f.submit();
+}
+function drvRenombrar(url, actual) {
+    const n = prompt('Nuevo nombre', actual);
+    if (!n || n === actual) return;
+    const f = document.getElementById('drv-form-renombrar'); f.action = url; f.nombre.value = n; f.submit();
+}
+function drvEnviar() {
+    document.getElementById('drv-zona-texto').textContent = 'Subiendo a Drive… no cierres la página';
+    document.getElementById('drv-subir').submit();
+}
+(function () {
+    const zona = document.getElementById('drv-subir'), input = document.getElementById('drv-input');
+    ['dragenter', 'dragover'].forEach(e => document.addEventListener(e, ev => { ev.preventDefault(); zona.classList.add('activa'); }));
+    ['dragleave', 'drop'].forEach(e => document.addEventListener(e, ev => { ev.preventDefault(); if (e === 'drop' || ev.target === zona) zona.classList.remove('activa'); }));
+    document.addEventListener('drop', ev => {
+        if (!ev.dataTransfer || !ev.dataTransfer.files.length) return;
+        input.files = ev.dataTransfer.files; drvEnviar();
+    });
+})();
+</script>
+{% endblock %}

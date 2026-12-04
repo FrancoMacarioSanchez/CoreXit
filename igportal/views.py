@@ -130,6 +130,12 @@ def publicacion_form(request, pub_id=None):
     if not pub:
         elegida = _elegida(request, [c for c in _cuentas() if c.activa])
         inicial = {'cuenta': elegida.pk} if elegida else {}
+        # Desde Google Drive (u otro módulo) se puede abrir el formulario con el archivo ya cargado.
+        media_url = request.GET.get('media_url', '').strip()
+        if media_url.startswith('https://'):
+            inicial['media_url'] = media_url[:500]
+        if request.GET.get('tipo') in dict(PublicacionInstagram.TIPOS):
+            inicial['tipo'] = request.GET['tipo']
     form = PublicacionForm(request.POST or None, instance=pub, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         obj = form.save(commit=False)

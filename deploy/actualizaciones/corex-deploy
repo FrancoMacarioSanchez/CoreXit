@@ -126,8 +126,13 @@ def sistema(clave):
         raise Error(f'{s["repo"] or s["manage"]} no es un repositorio git.')
     if not s['manage']:
         s['manage'] = s['repo']
+    dueno = lambda ruta: pwd.getpwuid(os.stat(ruta).st_uid).pw_name  # noqa: E731
+    d_repo, d_git = dueno(s['repo']), dueno(os.path.join(s['repo'], '.git'))
     if not s['usuario']:
-        s['usuario'] = pwd.getpwuid(os.stat(s['repo']).st_uid).pw_name   # el dueño del repo
+        s['usuario'] = d_git   # el dueño del repositorio
+    if s['usuario'] not in (d_repo, d_git) or d_repo != d_git:
+        raise Error(f'La carpeta {s["repo"]} es de {d_repo} y su .git de {d_git}: git no la acepta así. '
+                    f'Corré: sudo chown -R {s["usuario"]}: {s["repo"]}')
     if s['migrar'] not in ('migrate', 'migrate_schemas', 'no'):
         raise Error('migrar tiene que ser migrate, migrate_schemas o no.')
     if s['reinicio'] not in ('restart', 'reload', 'reload-or-restart'):

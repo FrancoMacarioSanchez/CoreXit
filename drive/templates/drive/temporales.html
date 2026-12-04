@@ -1,0 +1,44 @@
+{% extends "staff/base.html" %}
+{% block title %}Copias en el servidor | CoreX{% endblock %}
+{% block header_title %}Copias de Drive en el servidor{% endblock %}
+{% block header_actions %}<a href="{% url 'drive:explorador' %}" class="btn btn-ghost btn-sm">Volver a Drive</a>{% endblock %}
+
+{% block content %}
+<p class="text-sm muted">Son copias de archivos de Drive con una URL pública para que Instagram las descargue. Se borran solas del servidor cuando la publicación sale, o a las 48 h si nadie las usó. Los originales en Drive no se tocan.</p>
+
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="tbl">
+    <thead><tr><th>Archivo</th><th>URL pública</th><th>Publicaciones</th><th>Copiado</th><th></th></tr></thead>
+    <tbody>
+    {% for t in activos %}
+        <tr id="t-{{ t.id }}">
+            <td class="max-w-sm"><span class="truncate block font-medium">{{ t.nombre }}</span><span class="text-xs muted">{{ t.get_tipo_display }} · {{ t.tamano|filesizeformat }}</span></td>
+            <td class="max-w-sm">
+                <div class="flex gap-1.5 items-center">
+                    <input class="input text-xs w-full" readonly value="{{ t.url_publica }}" onclick="this.select()">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText('{{ t.url_publica }}'); this.textContent='Copiada'">Copiar</button>
+                </div>
+            </td>
+            <td class="text-xs">
+                {% for p in t.pubs %}<a class="link block" href="{% url 'igportal:publicaciones' %}">{{ p.cuenta.etiqueta|default:"Sin cuenta" }} · {{ p.get_estado_display }}</a>
+                {% empty %}<span class="muted">Ninguna todavía</span>
+                <a class="link block" href="{% url 'igportal:nueva' %}?media_url={{ t.url_publica|urlencode }}&tipo={% if t.tipo == 'video' %}REELS{% else %}IMAGE{% endif %}">Crear publicación</a>{% endfor %}
+            </td>
+            <td class="muted whitespace-nowrap text-xs">{{ t.creado|date:"d/m H:i" }}{% if t.creado_por %}<br>{{ t.creado_por.get_username }}{% endif %}</td>
+            <td><form method="post" onsubmit="return confirm('{% if t.pendientes %}Hay publicaciones pendientes que usan este archivo: si lo borrás, van a fallar. {% endif %}¿Borrar la copia del servidor? En Drive sigue estando.')">{% csrf_token %}<input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="forzar" value="1"><button class="btn btn-danger btn-sm">Borrar del servidor</button></form></td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="5" class="text-center muted py-12">No hay copias en el servidor.</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div></div>
+
+{% if historial %}
+<div class="card card-pad">
+    <h2 class="card-title mb-3">Borradas recientemente</h2>
+    <ul class="text-xs space-y-1">
+        {% for t in historial %}<li><b>{{ t.nombre }}</b> <span class="muted">· {{ t.borrado|date:"d/m H:i" }} · {{ t.motivo_borrado }}</span></li>{% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}

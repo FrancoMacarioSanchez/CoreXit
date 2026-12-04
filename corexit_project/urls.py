@@ -34,6 +34,7 @@ urlpatterns = [
     path('dev/', include('devpanel.urls')),      # desarrolladores
     path('instagram/', include('igportal.urls')),  # portal de Instagram (staff)
     path('marketing/contenidos/', include('contenidos.urls')),  # plan de contenidos (staff)
+    path('drive/', include('drive.urls')),  # Google Drive: gestor de archivos (staff) y copias públicas temporales
     path('novedades/', include('novedades.urls')),  # novedades (equipo y clientes)
     path('correo/', include('correo.urls')),      # correo del equipo
     path('notificaciones/', include('notificaciones.urls')),

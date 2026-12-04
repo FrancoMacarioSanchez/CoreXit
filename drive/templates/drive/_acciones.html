@@ -1,0 +1,12 @@
+<div class="drv-acciones">
+    {% if f.publicable %}
+        <form method="post" action="{% url 'drive:usar_en_instagram' f.id %}" onsubmit="this.querySelector('button').textContent='Copiando…'">{% csrf_token %}<input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}"><button class="btn btn-ok btn-sm" title="Copia el archivo al servidor y abre una publicación nueva">Usar en Instagram</button></form>
+        {% if not para_instagram %}<form method="post" action="{% url 'drive:usar_en_instagram' f.id %}">{% csrf_token %}<input type="hidden" name="destino" value="url"><input type="hidden" name="carpeta" value="{{ carpeta }}"><button class="btn btn-ghost btn-sm" title="Copia el archivo al servidor y te da una URL pública temporal">URL pública</button></form>{% endif %}
+    {% endif %}
+    {% if not para_instagram %}
+        {% if f.es_google %}<a class="btn btn-ghost btn-sm" href="{{ f.webViewLink }}" target="_blank" rel="noopener">Abrir</a>
+        {% elif not f.es_carpeta %}<a class="btn btn-ghost btn-sm" href="{% url 'drive:descargar' f.id %}">Descargar</a>{% endif %}
+        <button type="button" class="btn btn-ghost btn-sm" onclick="drvRenombrar('{% url 'drive:renombrar' f.id %}', '{{ f.name|escapejs }}')">Renombrar</button>
+        <form method="post" action="{% url 'drive:papelera' f.id %}" onsubmit="return confirm('¿Mover «{{ f.name|escapejs }}» a la papelera de Drive?')">{% csrf_token %}<input type="hidden" name="carpeta" value="{{ carpeta }}"><input type="hidden" name="vista" value="{{ vista }}"><button class="btn btn-danger btn-sm">Borrar</button></form>
+    {% endif %}
+</div>

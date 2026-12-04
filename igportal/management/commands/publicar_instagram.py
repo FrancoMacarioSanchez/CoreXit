@@ -14,6 +14,9 @@ class Command(BaseCommand):
         if apps.is_installed('contenidos'):
             from contenidos.servicio import disparar
             self.stdout.write(f'{disparar()} aviso(s) del plan de contenidos.')
+        if apps.is_installed('drive'):
+            from drive.servicio import limpiar_temporales
+            self.stdout.write(f'{limpiar_temporales()} copia(s) temporal(es) de Drive borradas del servidor.')
         if apps.is_installed('novedades'):
             from novedades.servicio import avisar_pendientes
             self.stdout.write(f'{avisar_pendientes()} novedad(es) programadas avisadas.')

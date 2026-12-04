@@ -20,6 +20,7 @@
     <div>
         <label class="label" for="{{ form.media_url.id_for_label }}">URL pública del archivo</label>
         {{ form.media_url }}{{ form.media_url.errors }}
+        {% if not pub %}<a class="btn btn-ghost btn-sm mt-2" href="{% url 'drive:explorador' %}?para=instagram">Elegir de Google Drive</a>{% endif %}
         <p class="text-xs muted mt-1">Instagram descarga el archivo desde esta dirección, así que tiene que ser pública y empezar con https://. Fotos en JPG; reels e historias en video MP4.</p>
     </div>
     <div>

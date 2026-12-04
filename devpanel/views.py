@@ -24,8 +24,13 @@ DIAS_OPCIONES = (7, 30, 90)
 
 def _actualizaciones_pendientes():
     """Sistemas con commits nuevos para publicar (contador del menú)."""
+    from django.db import DatabaseError
+
     from despliegues.models import Repositorio
-    return Repositorio.objects.filter(pendientes__gt=0).count()
+    try:
+        return Repositorio.objects.filter(pendientes__gt=0).count()
+    except DatabaseError:   # todavía sin migrar: el menú no tiene que romper el panel
+        return 0
 
 
 def _ctx(seccion, **extra):

@@ -7,7 +7,6 @@ y aplica los cambios solo, en segundos. El Hub escribe ese archivo:
     CORREO_CUENTAS_ARCHIVO=/opt/mail/docker-data/dms/config/postfix-accounts.cf
 """
 import base64
-import fcntl
 import hashlib
 import os
 import re
@@ -15,6 +14,11 @@ import secrets
 import warnings
 
 from django.conf import settings
+
+try:
+    import fcntl   # solo Linux/macOS: en el servidor bloquea el archivo mientras se escribe
+except ImportError:  # Windows (desarrollo local): sin bloqueo
+    fcntl = None
 
 DIRECCION_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{0,62}@[a-z0-9.-]+\.[a-z]{2,}$')
 
@@ -86,7 +90,8 @@ def _editar(funcion):
         raise CuentaError(f'No existe {ruta}. ¿Está instalado el servidor de correo?')
     try:
         with open(ruta, 'r+', encoding='utf-8') as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
+            if fcntl:
+                fcntl.flock(f, fcntl.LOCK_EX)
             lineas = [ln.rstrip('\n') for ln in f if ln.strip()]
             nuevas = funcion(lineas)
             f.seek(0)
