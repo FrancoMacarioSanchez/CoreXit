@@ -1,0 +1,81 @@
+{% extends "seguridad/_base.html" %}
+{% block titulo %}Verificación en dos pasos{% endblock %}
+{% block ancho %}max-w-xl{% endblock %}
+{% block head %}{% if not activo %}<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>{% endif %}{% endblock %}
+{% block contenido %}
+<div class="panel rounded-3xl p-8">
+  <div class="flex items-center justify-between gap-3">
+    <h1 class="text-xl font-bold">Verificación en dos pasos</h1>
+    {% if activo %}<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Activada</span>
+    {% else %}<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-500/15 text-slate-300 border border-slate-500/30">Desactivada</span>{% endif %}
+  </div>
+  <p class="text-sm text-slate-400 mt-2">Además de tu contraseña, al ingresar te vamos a pedir un código que genera tu celular. Si alguien consigue tu contraseña, igual no puede entrar.</p>
+  {% if pedido_obligatorio %}<div class="mt-5 rounded-xl px-4 py-3 text-sm bg-amber-500/10 border border-amber-500/30 text-amber-200">Para seguir usando el Hub tenés que activar la verificación en dos pasos. Tarda un minuto.</div>{% endif %}
+  {% if error %}<div class="mt-5 rounded-xl px-4 py-3 text-sm bg-red-500/10 border border-red-500/30 text-red-300">{{ error }}</div>{% endif %}
+
+  {% if codigos %}
+  <div class="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5">
+    <p class="font-bold text-amber-200">Guardá tus códigos de respaldo</p>
+    <p class="text-xs text-slate-400 mt-1">Sirven para entrar si perdés el celular. Cada uno funciona una sola vez y no los vamos a volver a mostrar.</p>
+    <div class="grid grid-cols-2 gap-2 mt-4 font-mono text-sm" id="codigos">{% for c in codigos %}<span class="rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-center">{{ c }}</span>{% endfor %}</div>
+    <div class="flex gap-2 mt-4">
+      <button type="button" class="btn btn-g flex-1 !py-2 text-xs" onclick="navigator.clipboard.writeText([...document.querySelectorAll('#codigos span')].map(s=>s.textContent).join('\n'));this.textContent='Copiados ✓'">Copiar</button>
+      <button type="button" class="btn btn-g flex-1 !py-2 text-xs" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Códigos de respaldo CoreX\n\n'+[...document.querySelectorAll('#codigos span')].map(s=>s.textContent).join('\n')]));a.download='codigos-respaldo-corex.txt';a.click()">Descargar .txt</button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if not activo %}
+  <ol class="mt-7 space-y-6">
+    <li>
+      <p class="text-sm font-semibold"><span class="text-indigo-400">1.</span> Instalá una app de autenticación</p>
+      <p class="text-xs text-slate-400 mt-1">Google Authenticator, Microsoft Authenticator, Authy o la de tu gestor de contraseñas.</p>
+    </li>
+    <li>
+      <p class="text-sm font-semibold"><span class="text-indigo-400">2.</span> Escaneá este código QR</p>
+      <div class="mt-3 flex flex-col sm:flex-row items-center gap-5">
+        <div class="bg-white p-3 rounded-2xl shrink-0"><div id="qr" class="w-[168px] h-[168px]" data-uri="{{ uri }}"></div></div>
+        <div class="text-xs text-slate-400 min-w-0">
+          <p>¿No podés escanear? Cargá esta clave a mano:</p>
+          <p class="mt-2 font-mono text-sm text-slate-100 bg-black/40 border border-white/10 rounded-lg px-3 py-2 break-all select-all">{{ secreto }}</p>
+          <p class="mt-2">Cuenta: <span class="text-slate-200">{{ cuenta }}</span> · Tipo: basada en tiempo</p>
+          <a href="{{ uri }}" class="sm:hidden inline-block mt-3 text-indigo-300 underline">Abrir en la app del celular</a>
+        </div>
+      </div>
+    </li>
+    <li>
+      <p class="text-sm font-semibold"><span class="text-indigo-400">3.</span> Escribí el código que te muestra la app</p>
+      <form method="post" class="mt-3 flex gap-3">
+        {% csrf_token %}<input type="hidden" name="accion" value="activar">
+        <input class="field codigo !text-xl !tracking-[.35em]" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" required>
+        <button class="btn btn-p shrink-0">Activar</button>
+      </form>
+    </li>
+  </ol>
+  {% else %}
+  <div class="mt-6 grid grid-cols-2 gap-3 text-sm">
+    <div class="rounded-2xl bg-white/5 border border-white/10 p-4"><p class="text-xs text-slate-400">Activada el</p><p class="font-semibold mt-1">{{ config.activado|date:"d/m/Y" }}</p></div>
+    <div class="rounded-2xl bg-white/5 border border-white/10 p-4"><p class="text-xs text-slate-400">Códigos de respaldo</p><p class="font-semibold mt-1 {% if quedan_respaldo < 3 %}text-amber-300{% endif %}">{{ quedan_respaldo }} sin usar</p></div>
+  </div>
+  <form method="post" class="mt-6 space-y-3">
+    {% csrf_token %}
+    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Código actual de tu app (para confirmar)</label>
+    <input class="field codigo !text-xl !tracking-[.35em]" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="······" required>
+    <div class="grid sm:grid-cols-3 gap-2 pt-1">
+      <button name="accion" value="respaldo" class="btn btn-g text-xs">Nuevos códigos de respaldo</button>
+      <button name="accion" value="olvidar" class="btn btn-g text-xs">Olvidar otros dispositivos</button>
+      {% if not obligatorio %}<button name="accion" value="desactivar" class="btn btn-r text-xs">Desactivar</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+
+  <div class="mt-8 text-center"><a href="{% url 'redirect_post_login' %}" class="text-xs text-slate-500 hover:text-white">← Volver al Hub</a></div>
+</div>
+{% endblock %}
+{% block scripts %}{% if not activo %}
+<script>
+  const q = document.getElementById('qr');
+  if (q && window.QRCode) new QRCode(q, { text: q.dataset.uri, width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M });
+  else if (q) q.innerHTML = '<p class="text-[11px] text-slate-600 p-3">No se pudo dibujar el QR: cargá la clave a mano.</p>';
+</script>
+{% endif %}{% endblock %}

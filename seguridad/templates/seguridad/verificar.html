@@ -1,0 +1,29 @@
+{% extends "seguridad/_base.html" %}
+{% block titulo %}Verificación en dos pasos{% endblock %}
+{% block contenido %}
+<div class="panel rounded-3xl p-8">
+  <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 grid place-items-center mb-5">
+    <svg class="w-7 h-7 text-indigo-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+  </div>
+  <h1 class="text-xl font-bold text-center">Verificá que sos vos</h1>
+  <p class="text-sm text-slate-400 text-center mt-2">Abrí tu app de autenticación y escribí el código de 6 dígitos de <b class="text-slate-200">CoreX</b>.</p>
+  {% if error %}<div class="mt-5 rounded-xl px-4 py-3 text-sm bg-red-500/10 border border-red-500/30 text-red-300">{{ error }}</div>{% endif %}
+  <form method="post" class="mt-6 space-y-4" id="f">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    <input class="field codigo" name="codigo" id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="······" autofocus required>
+    <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" name="recordar" class="w-4 h-4 accent-indigo-500"> Recordar este dispositivo {{ dias }} días</label>
+    <button class="btn btn-p w-full">Verificar</button>
+  </form>
+  <details class="mt-5 text-xs text-slate-400">
+    <summary class="cursor-pointer hover:text-white">¿No tenés el celular?</summary>
+    <p class="mt-2">Escribí uno de tus <b>códigos de respaldo</b> (formato 1234-5678) en el mismo campo. Cada uno sirve una sola vez. Si no los tenés, pedile a un administrador de CoreX que te resetee la verificación.</p>
+  </details>
+  <form method="post" action="{% url 'logout' %}" class="mt-6 text-center">{% csrf_token %}<button class="text-xs text-slate-500 hover:text-white">Salir y entrar con otra cuenta</button></form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const c = document.getElementById('codigo');
+  c.addEventListener('input', () => { const d = c.value.replace(/[^\d-]/g, ''); c.value = d; if (/^\d{6}$/.test(d)) document.getElementById('f').requestSubmit(); });
+</script>
+{% endblock %}

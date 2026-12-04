@@ -60,9 +60,11 @@ INSTALLED_APPS = [
     'monitoreo',  # métricas del servidor y actividad del staff
     'igportal',   # portal de Instagram
     'contenidos',  # Marketing: plan de contenidos (ideas y calendario)
+    'agentes_api',  # API + MCP para que agentes de IA (OpenBot) publiquen en Instagram
     'novedades',   # novedades para el equipo y los clientes
     'correo',     # casillas de correo @corexit.tech del equipo
     'notificaciones',  # PWA + notificaciones push
+    'seguridad',  # verificación en dos pasos
 ]
 
 MIDDLEWARE = [
@@ -72,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'seguridad.middleware.DosPasosMiddleware',
     'monitoreo.middleware.ActividadMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -164,6 +167,13 @@ COREX_HUB_URL = env('COREX_HUB_URL', 'http://127.0.0.1:8000')
 MP_ACCESS_TOKEN = env('MP_ACCESS_TOKEN', '')
 MP_WEBHOOK_SECRET = env('MP_WEBHOOK_SECRET', '')
 MP_MONEDA = env('MP_MONEDA', 'ARS')
+
+# Correo saliente (mails automáticos). Ver dashboard/correo_saliente.py y `manage.py probar_email`.
+from dashboard.correo_config import configuracion as _correo  # noqa: E402
+globals().update(_correo(env, env_bool, 'CoreX', 'no-responder@corexit.tech', 'dashboard.correo_saliente'))
+
+# Verificación en dos pasos: '' = opcional, 'staff' = obligatoria para el equipo, 'todos' = para todos
+HUB_2FA_OBLIGATORIO = env('HUB_2FA_OBLIGATORIO', '')
 
 # Landing de Rumbo en corexit.tech: el plan gratis lleva a la app
 RUMBO_URL = env('RUMBO_URL', 'https://enrumbo.com.ar')

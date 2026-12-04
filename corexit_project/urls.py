@@ -23,6 +23,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     # Autenticación, registro desde la landing y redirección por rol
+    path('cuenta/', include('seguridad.urls')),
     path('cuenta/', include('dashboard.urls')),
 
     # Cada rol tiene su propia área
@@ -41,6 +42,7 @@ urlpatterns = [
 
     # API para que los SaaS empujen métricas / estados
     path('api/v1/', include('dashboard.api_urls')),
+    path('api/agentes/v1/', include('agentes_api.urls')),  # agentes de IA -> Instagram (REST + MCP)
     path('webhooks/mercadopago/', dashboard_webhooks.mercadopago, name='webhook_mercadopago'),
 
     # Compatibilidad con links viejos
