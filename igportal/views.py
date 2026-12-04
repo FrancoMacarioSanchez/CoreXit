@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from dashboard.permisos import dev_required, staff_required
 from staff.views import _ctx as _ctx_staff
 
+from . import estadisticas as est
 from . import publicador
 from .client import ClienteInstagram, InstagramError
 from .forms import ComentarioForm, ConexionForm, PublicacionForm
@@ -315,3 +316,36 @@ def cuenta(request, cuenta_id=None):
             messages.success(request, f'Cuenta {nombre} eliminada del Hub. Su historial de publicaciones se conserva.')
             return redirect('igportal:conexion')
     return render(request, 'igportal/conexion.html', _ctx(form=form, config=config))
+
+
+@staff_required
+def estadisticas(request):
+    """Métricas por publicación (vistas, alcance, interacción, tiempo visto) de la cuenta elegida."""
+    cuentas = _cuentas()
+    config = _elegida(request, cuentas)
+    tipo = 'todo' if request.GET.get('tipo') == 'todo' else 'videos'
+    cantidad = int(request.GET['cantidad']) if request.GET.get('cantidad') in ('10', '25', '50') else 25
+    orden = request.GET.get('orden', 'fecha')
+    datos = {'medios': [], 'resumen': {}, 'avisos': []}
+    if config and config.conectado:
+        clave = f'ig_est_{config.pk}_{tipo}_{cantidad}'
+        refrescar = bool(request.GET.get('refrescar'))
+        guardados = None if refrescar else cache.get(clave)
+        if guardados is None:
+            try:
+                guardados = est.cargar(ClienteInstagram.desde_config(config), config, tipo == 'videos', cantidad,
+                                       refrescar)
+            except InstagramError as e:
+                guardados = {'medios': [], 'resumen': {}, 'avisos': [str(e)]}
+            if guardados['medios']:
+                cache.set(clave, guardados, CACHE_SEG)
+        datos = guardados
+        desde_hub = set(PublicacionInstagram.objects.filter(
+            ig_media_id__in=[m['id'] for m in datos['medios']]).values_list('ig_media_id', flat=True))
+        for m in datos['medios']:
+            m['desde_hub'] = m['id'] in desde_hub
+        datos['medios'] = est.ordenar(datos['medios'], orden)
+    return render(request, 'igportal/estadisticas.html', _ctx(
+        config=config or ConfiguracionInstagram(), cuentas=cuentas, datos=datos, tipo=tipo, cantidad=cantidad,
+        orden=orden, columnas=est.COLUMNAS, opciones_cantidad=(10, 25, 50), grafico=est.grafico(datos['medios']),
+        pie_total=f'en {len(datos["medios"])} publicaciones'))

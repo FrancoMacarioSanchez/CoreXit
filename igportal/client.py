@@ -195,6 +195,54 @@ class ClienteInstagram:
             'metric': 'reach', 'period': 'day', 'since': int(desde), 'until': int(hasta)})
         return (d.get('data') or [{}])[0].get('values', [])
 
+    CAMPOS_MEDIO = ('id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,'
+                    'like_count,comments_count')
+
+    def medios_pagina(self, limite=25, despues=None):
+        """Una página de publicaciones con el tipo de producto (REELS, FEED, STORY). Devuelve (lista, cursor_siguiente)."""
+        d = self._pedir('GET', f'{self.ig_user_id}/media', {'fields': self.CAMPOS_MEDIO, 'limit': min(limite, 100),
+                                                            'after': despues})
+        sig = ((d.get('paging') or {}).get('cursors') or {}).get('after') if (d.get('paging') or {}).get('next') else None
+        return d.get('data', []), sig
+
+    # Métricas por publicación (Instagram Media Insights). Las que no aplican a un tipo hacen fallar todo el pedido,
+    # por eso hay una lista por tipo y, si igual falla, se piden de a una.
+    METRICAS_MEDIO = {
+        'REELS': ['views', 'reach', 'likes', 'comments', 'shares', 'saved', 'reposts', 'total_interactions',
+                  'ig_reels_avg_watch_time', 'ig_reels_video_view_total_time', 'reels_skip_rate'],
+        'FEED': ['views', 'reach', 'likes', 'comments', 'shares', 'saved', 'reposts', 'total_interactions',
+                 'profile_visits', 'follows'],
+    }
+
+    @staticmethod
+    def _valores(d):
+        out = {}
+        for m in d.get('data', []):
+            if 'total_value' in m:
+                v = (m.get('total_value') or {}).get('value')
+            else:
+                v = ((m.get('values') or [{}])[0]).get('value')
+            if isinstance(v, (int, float)):
+                out[m.get('name')] = v
+        return out
+
+    def insights_medio(self, media_id, producto='FEED'):
+        """Métricas de una publicación. Devuelve {metrica: valor}; las que Meta no da quedan afuera."""
+        metricas = self.METRICAS_MEDIO.get(producto, self.METRICAS_MEDIO['FEED'])
+        try:
+            return self._valores(self._pedir('GET', f'{media_id}/insights', {'metric': ','.join(metricas)}))
+        except InstagramError as e:
+            if e.codigo in (190, 4, 17, 32, 613):   # token vencido o límite de pedidos: no insistir
+                raise
+        out = {}
+        for m in metricas:
+            try:
+                out.update(self._valores(self._pedir('GET', f'{media_id}/insights', {'metric': m})))
+            except InstagramError as e:
+                if e.codigo in (190, 4, 17, 32, 613):
+                    raise
+        return out
+
     def comentarios(self, media_id, limite=50):
         d = self._pedir('GET', f'{media_id}/comments', {
             'fields': 'id,text,username,timestamp,like_count,hidden,replies{id,text,username,timestamp}', 'limit': limite})

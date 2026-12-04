@@ -38,6 +38,7 @@
             <td>
                 <div class="flex flex-wrap gap-1.5 justify-end">
                     {% if p.permalink %}<a class="btn btn-ghost btn-sm" href="{{ p.permalink }}" target="_blank" rel="noopener">Ver en IG</a>{% endif %}
+                    {% if p.ig_media_id %}<a class="btn btn-ghost btn-sm" href="{% url 'igportal:estadisticas' %}?cuenta={{ p.cuenta_id }}&tipo=todo&cantidad=50#m-{{ p.ig_media_id }}">Estadísticas</a>{% endif %}
                     {% if p.estado == 'procesando' %}
                         <form method="post" action="{% url 'igportal:verificar' p.id %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">Verificar</button></form>
                     {% endif %}

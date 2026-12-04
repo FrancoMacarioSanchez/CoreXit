@@ -7,6 +7,7 @@ app_name = 'igportal'
 urlpatterns = [
     path('', views.panel, name='panel'),
     path('publicaciones/', views.publicaciones, name='publicaciones'),
+    path('estadisticas/', views.estadisticas, name='estadisticas'),
     path('publicaciones/nueva/', views.publicacion_form, name='nueva'),
     path('publicaciones/<int:pub_id>/editar/', views.publicacion_form, name='editar'),
     path('publicaciones/<int:pub_id>/publicar/', views.publicar, name='publicar'),
